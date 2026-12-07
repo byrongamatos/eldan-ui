@@ -1,0 +1,314 @@
+-- Eldan UI level-up window: replaces the stock LevelUpUnlocks (its fanfare, reminders and "what unlocks at level N"
+-- browser). On a level (PlayerLevelChange) or a path level (PathLevelUp) it shows what is new: the abilities that
+-- open at that level (icons with their tooltips), the points to spend, the stat gains, and the level's unlocks (gear
+-- and costume slots, tiers, AMPs, zones, features). Clicking an unlock does what the stock one did: fires its event
+-- (the Action Set Builder, the map...) and marks it seen. The arrows page through the other levels' unlocks, so the
+-- stock browser is not missed. It hides after a while (not while the mouse is on it); a bar shows the time left.
+-- /eui levelup: the browser at your level; /eui levelup test: a preview; /eui levelup dump: an unlock's fields.
+
+local W = EldanUI_Windows
+local LU = { key = "levelup", defaults = { enabled = true, path = true, time = 15 } }
+W.parts[#W.parts + 1] = LU
+local E, G, L
+
+local STRINGS = {
+	WindowsLevelUp = "Level up", LvlShow = "Show the level-up window", LvlPath = "Also for path levels",
+	LvlTime = "Seconds on screen (0: until closed)", LvlMover = "Level up",
+	LvlTitle = "Level %d", LvlPathTitle = "Path level %d", LvlReached = "You reached level %d!",
+	LvlBrowse = "Unlocked at level %d", LvlNothing = "Nothing new unlocks at this level.",
+	LvlAbilities = "New abilities", LvlPoints = "Tier points: %d", LvlAmp = "AMP points: %d", LvlAttr = "Attribute points: %d",
+	LvlHealth = "Max health +%d", LvlAssault = "Assault power +%d", LvlSupport = "Support power +%d",
+	LvlBuilder = "Action Set Builder", LvlClose = "Close",
+}
+
+local WIN_W, HEAD, ICON, ABILS, ROW, ROWS, PAD = 440, 26, 36, 9, 34, 6, 8
+local Y_SUB, Y_POINTS, Y_STATS, Y_ABILS = HEAD + 8, HEAD + 30, HEAD + 50, HEAD + 74
+
+local function Cfg() return E.db.profile.windows.levelup end
+
+-- Data ---------------------------------------------------------------------------------------------------------------
+
+-- The level's unlocks, read whatever the client names their fields (only nLevel and strDescription are seen in use).
+-- ponytail: field names guessed past those two; /eui levelup dump shows the real ones at the client check.
+function LU.Unlocks(nLevel, eSystem)
+	local out = {}
+	local ok, list = pcall(GameLib.GetUnlocksForLevel, nLevel, eSystem)
+	for _, u in ipairs(ok and list or {}) do
+		local action = type(u.tAction) == "table" and u.tAction or {}
+		out[#out + 1] = {
+			header = u.strHeader or u.strTitle or u.strName or u.strDescription or "",
+			desc = (u.strHeader or u.strTitle or u.strName) and u.strDescription or "",
+			icon = u.strIcon or u.strSprite or "",
+			event = action.strEvent or u.strEvent,
+			id = u.nId or u.idUnlock or u.id,
+		}
+	end
+	return out
+end
+
+-- Abilities that open at nLevel: a class ability's first tier (its later tiers are bought with points), any tier of
+-- a path ability (they come with path levels). tag: Spell.CodeEnumSpellTag.Path for the path's.
+function LU.Abilities(nLevel, tag)
+	local out = {}
+	for _, a in ipairs(AbilityBook.GetAbilitiesList(tag) or {}) do
+		for i, t in ipairs(a.tTiers or {}) do
+			if i > 1 and not tag then break end
+			if t.nLevelReq == nLevel and t.splObject then out[#out + 1] = { name = a.strName, spell = t.splObject } break end
+		end
+	end
+	return out
+end
+
+local function Stats()
+	local u = GameLib.GetPlayerUnit()
+	if not u then return nil end
+	return { hp = u:GetMaxHealth() or 0, ap = u:GetAssaultPower() or 0, sp = u:GetSupportPower() or 0 }
+end
+
+-- What went up between two Stats() readings, as text (empty when nothing did or one is missing).
+function LU.Gains(before, after)
+	if not (before and after) then return "" end
+	local out = {}
+	for _, s in ipairs({ { "hp", L.LvlHealth }, { "ap", L.LvlAssault }, { "sp", L.LvlSupport } }) do
+		local d = math.floor((after[s[1]] or 0) - (before[s[1]] or 0) + 0.5)
+		if d > 0 then out[#out + 1] = string.format(s[2], d) end
+	end
+	return table.concat(out, "   ")
+end
+
+-- Build --------------------------------------------------------------------------------------------------------------
+
+local function Default() return { 0.5, 0, 0.5, 0, -WIN_W / 2, 150, WIN_W / 2, 150 + Y_ABILS } end
+
+function LU:Build()
+	if self.wnd and self.wnd:IsValid() then self.wnd:Destroy() end
+	local theme = E:Theme()
+	local skin = theme.skin
+	local kids = {}
+	-- A painted look's spark flares behind the level (its still twin with Animations off).
+	if skin.spark then
+		kids[#kids + 1] = { name = "Burst", anchor = { 0, 0, 0, 0, -18, -24, 46, 40 }, attrs = { Sprite = skin.spark, Picture = true, BGColor = "ffffffff", IgnoreMouse = true, NoClip = true } }
+	end
+	local function Small(name, a, fn, text) return G.Button(name, a, text, theme, fn) end
+	for _, k in ipairs({
+		G.Text("Title", { 0, 0, 1, 0, 10, 0, -96, HEAD }, "", { color = theme.title }),
+		Small("Prev", { 1, 0, 1, 0, -90, 3, -66, HEAD - 3 }, function() self:Page(-1) end, "<"),
+		Small("Next", { 1, 0, 1, 0, -62, 3, -38, HEAD - 3 }, function() self:Page(1) end, ">"),
+		Small("Close", { 1, 0, 1, 0, -28, 3, -6, HEAD - 3 }, function() self:Hide() end, "x"),
+		G.Text("Sub", { 0, 0, 1, 0, PAD, Y_SUB, -PAD, Y_SUB + 20 }, "", { color = theme.text }),
+		G.Text("Points", { 0, 0, 1, 0, PAD, Y_POINTS, -PAD, Y_POINTS + 18 }, "", { color = theme.accent }),
+		G.Text("Stats", { 0, 0, 1, 0, PAD, Y_STATS, -PAD, Y_STATS + 18 }, "", { color = theme.textDim }),
+		G.Text("AbilLabel", { 0, 0, 1, 0, PAD, Y_ABILS, -PAD, Y_ABILS + 16 }, L.LvlAbilities, { color = theme.textDim }),
+	}) do kids[#kids + 1] = k end
+	for i = 1, ABILS do
+		local x = PAD + (i - 1) * (ICON + 6)
+		kids[#kids + 1] = { name = "Abil" .. i, anchor = { 0, 0, 0, 0, x, 0, x + ICON, ICON },
+			attrs = { Picture = true, IgnoreMouse = false, BGColor = "ffffffff" },
+			on = { GenerateTooltip = function(w, wndControl)
+				local a = self.view and self.view.abilities[i]
+				if w == wndControl and a and Tooltip and Tooltip.GetSpellTooltipForm then Tooltip.GetSpellTooltipForm(self, w, a.spell) end
+			end } }
+	end
+	for i = 1, ROWS do
+		kids[#kids + 1] = { name = "Row" .. i, anchor = { 0, 0, 1, 0, PAD, 0, -PAD, ROW - 2 }, attrs = { IgnoreMouse = false },
+			on = { MouseButtonUp = function(w, wndControl) if w == wndControl then self:Open(i) end end },
+			children = {
+				G.Flat("Back", G.Fill(0), theme.bgLight),
+				{ name = "Icon", anchor = { 0, 0.5, 0, 0.5, 3, -14, 31, 14 }, attrs = { Picture = true, IgnoreMouse = true, BGColor = "ffffffff" } },
+				G.Text("Header", { 0, 0, 1, 0, 38, 1, -4, 17 }, "", { color = theme.text }),
+				G.Text("Desc", { 0, 0, 1, 0, 38, 16, -4, ROW - 3 }, "", { color = theme.textDim }),
+			} }
+	end
+	kids[#kids + 1] = G.Button("Builder", { 0, 1, 0, 1, PAD, -36, PAD + 160, -12 }, L.LvlBuilder, theme, function() self:OpenBuilder() end)
+	kids[#kids + 1] = G.Button("Done", { 1, 1, 1, 1, -PAD - 90, -36, -PAD, -12 }, L.LvlClose, theme, function() self:Hide() end)
+	kids[#kids + 1] = G.Bar("Timer", { 0, 1, 1, 1, PAD, -8, -PAD, -4 }, theme.accent, nil, theme)
+	self.wnd = G.Create(G.Window("EldanLevelUp", Default(), theme, kids, nil, { header = HEAD }), nil)
+	E:RegisterMover("levelup", self.wnd, L.LvlMover, Default)
+	G.Find(self.wnd, "Timer"):SetMax(1)
+	self.wnd:Show(false, true)
+	if self.view then self:Draw() end
+end
+
+-- Show ----------------------------------------------------------------------------------------------------------------
+
+-- v: { kind = "level" or "path", level, browse (no timer), sub, tier, amp, attr, before (Stats()) }.
+function LU:Show(v)
+	v.system = v.kind == "path" and GameLib.LevelUpUnlockSystem.Path or GameLib.LevelUpUnlockSystem.Level
+	self.view = v
+	self:Draw()
+	local wnd = self.wnd
+	local anim = E:Skin().anim
+	if anim then wnd:SetOpacity(0) end
+	wnd:Show(true, true)
+	if anim then wnd:SetOpacity(1, 4) end
+	local t = Cfg().time or 0
+	self.left, self.total = t, t
+	if self.timer then self.timer:Stop() self.timer = nil end
+	if t > 0 and not v.browse then self.timer = ApolloTimer.Create(0.1, true, "OnTick", self) end
+	G.Find(wnd, "Timer"):Show(self.timer ~= nil, true)
+	if self.timer then G.SetProgress(G.Find(wnd, "Timer"), 1) end
+end
+
+function LU:Draw()
+	local v, wnd = self.view, self.wnd
+	local path = v.kind == "path"
+	v.unlocks = LU.Unlocks(v.level, v.system)
+	v.abilities = LU.Abilities(v.level, path and Spell.CodeEnumSpellTag.Path or nil)
+	G.Find(wnd, "Title"):SetText(string.format(path and L.LvlPathTitle or L.LvlTitle, v.level))
+	G.Find(wnd, "Sub"):SetText(v.sub or string.format(L.LvlBrowse, v.level))
+	local pts = {}
+	if (v.tier or 0) > 0 then pts[#pts + 1] = string.format(L.LvlPoints, v.tier) end
+	if (v.amp or 0) > 0 then pts[#pts + 1] = string.format(L.LvlAmp, v.amp) end
+	if (v.attr or 0) > 0 then pts[#pts + 1] = string.format(L.LvlAttr, v.attr) end
+	-- The lines stack up: the empty ones give their room away.
+	local y = Y_POINTS
+	for _, line in ipairs({ { "Points", table.concat(pts, "   ") }, { "Stats", v.gains or "" } }) do
+		local w = G.Find(wnd, line[1])
+		w:SetText(line[2])
+		w:Show(line[2] ~= "", true)
+		if line[2] ~= "" then w:SetAnchorOffsets(PAD, y, -PAD, y + 18) y = y + 20 end
+	end
+	y = y + 4
+	local n = math.min(#v.abilities, ABILS)
+	G.Find(wnd, "AbilLabel"):Show(n > 0, true)
+	if n > 0 then
+		G.Find(wnd, "AbilLabel"):SetAnchorOffsets(PAD, y, -PAD, y + 16)
+		y = y + 18
+	end
+	for i = 1, ABILS do
+		local a, icon = v.abilities[i], G.Find(wnd, "Abil" .. i)
+		icon:Show(a ~= nil, true)
+		if a then
+			local x = PAD + (i - 1) * (ICON + 6)
+			icon:SetAnchorOffsets(x, y, x + ICON, y + ICON)
+			icon:SetSprite(a.spell:GetIcon())
+		end
+	end
+	if n > 0 then y = y + ICON + 8 end
+	local rows = math.max(1, math.min(#v.unlocks, ROWS))
+	for i = 1, ROWS do
+		local u, row = v.unlocks[i], G.Find(wnd, "Row" .. i)
+		local bShow = i <= rows
+		row:Show(bShow, true)
+		if bShow then
+			row:SetAnchorOffsets(PAD, y, -PAD, y + ROW - 2)
+			G.Find(row, "Header"):SetText(u and u.header or L.LvlNothing)
+			G.Find(row, "Desc"):SetText(u and u.desc or "")
+			G.Find(row, "Icon"):SetSprite(u and u.icon or "")
+			row:SetTooltip(u and u.desc or "")
+			y = y + ROW
+		end
+	end
+	G.Find(wnd, "Prev"):Show(v.level > 2, true)
+	G.Find(wnd, "Next"):Show(v.level < (GameLib.GetLevelCap and GameLib.GetLevelCap() or 50), true)
+	local l, t, r = wnd:GetAnchorOffsets()
+	wnd:SetAnchorOffsets(l, t, r, t + y + 44) -- the buttons and the timer under the rows
+end
+
+function LU:Hide()
+	if self.timer then self.timer:Stop() self.timer = nil end
+	if self.wnd and self.wnd:IsValid() then self.wnd:Show(false, true) end
+end
+
+function LU:OnTick()
+	if self.wnd:ContainsMouse() then self.left = self.total else self.left = self.left - 0.1 end
+	G.SetProgress(G.Find(self.wnd, "Timer"), math.max(0, self.left / self.total))
+	if self.left <= 0 then self:Hide() end
+end
+
+-- The arrows: another level's unlocks and abilities, as the stock browser showed them (no timer while paging).
+function LU:Page(d)
+	local v = self.view
+	if not v then return end
+	self:Show({ kind = v.kind, level = math.max(2, v.level + d), browse = true })
+end
+
+-- An unlock's own action (what the stock window did on a click), and it is seen.
+function LU:Open(i)
+	local u = self.view and self.view.unlocks[i]
+	if not u then return end
+	if u.event then Event_FireGenericEvent(u.event) end
+	if u.id and GameLib.MarkLevelUpUnlockViewed then GameLib.MarkLevelUpUnlockViewed(u.id, true) end
+end
+
+function LU:OpenBuilder() Event_FireGenericEvent("ToggleAbilitiesWindow") end
+
+-- Events -------------------------------------------------------------------------------------------------------------
+
+-- The new stats come with the level or just after it: read them a second later.
+function LU:OnPlayerLevelChange(nLevel, nAttributePoints, nAbilityPoints)
+	if not Cfg().enabled then return end
+	local amp = AbilityBook.GetAvailablePower and AbilityBook.GetAvailablePower() or 0
+	self.pending = { kind = "level", level = nLevel, sub = string.format(L.LvlReached, nLevel), tier = nAbilityPoints,
+		attr = nAttributePoints, amp = amp, before = Stats() }
+	self.timerLevel = ApolloTimer.Create(1, false, "OnLevelReady", self)
+end
+
+function LU:OnLevelReady()
+	local v = self.pending
+	if not v then return end
+	self.pending = nil
+	v.gains = LU.Gains(v.before, Stats())
+	self:Show(v)
+end
+
+function LU:OnPathLevelUp(nLevel, strMessage)
+	if not (Cfg().enabled and Cfg().path) then return end
+	self:Show({ kind = "path", level = nLevel, sub = strMessage ~= "" and strMessage or nil })
+end
+
+-- What the stock window's menu entry and key sent.
+function LU:OnToggleLevelUpUnlockWindow()
+	if self.wnd:IsVisible() then return self:Hide() end
+	self:Show({ kind = "level", level = GameLib.GetPlayerLevel() or 1, browse = true })
+end
+LU.OnToggleLevelUpUnlocks = LU.OnToggleLevelUpUnlockWindow
+
+function LU:Slash(strRest)
+	if strRest == "test" then
+		-- The nearest level at or under yours with something to show, as a real level-up would draw it.
+		local n = math.max(2, GameLib.GetPlayerLevel() or 2)
+		while n > 2 and #LU.Unlocks(n, GameLib.LevelUpUnlockSystem.Level) == 0 do n = n - 1 end
+		local s = Stats()
+		local before = s and { hp = s.hp - 812, ap = s.ap - 24, sp = s.sp - 24 }
+		return self:Show({ kind = "level", level = n, sub = string.format(L.LvlReached, n), tier = 1, amp = 1, gains = LU.Gains(before, s) })
+	elseif strRest == "dump" then
+		for lvl = GameLib.GetPlayerLevel() or 2, 2, -1 do
+			local ok, list = pcall(GameLib.GetUnlocksForLevel, lvl, GameLib.LevelUpUnlockSystem.Level)
+			local u = ok and list and list[1]
+			if u then
+				local keys = {}
+				for k, val in pairs(u) do
+					local sub = {}
+					if type(val) == "table" then for kk, vv in pairs(val) do sub[#sub + 1] = tostring(kk) .. ":" .. tostring(vv) end end
+					keys[#keys + 1] = tostring(k) .. "=" .. (type(val) == "table" and "{" .. table.concat(sub, ",") .. "}" or tostring(val))
+				end
+				table.sort(keys)
+				return E:Print(string.format("Level %d unlock: %s", lvl, table.concat(keys, " ")))
+			end
+		end
+		return E:Print("No unlocks found.")
+	end
+	self:OnToggleLevelUpUnlockWindow()
+end
+
+function LU:Options()
+	return {
+		{ type = "header", label = L.WindowsLevelUp },
+		{ type = "toggle", label = L.LvlShow, path = "windows.levelup.enabled" },
+		{ type = "toggle", label = L.LvlPath, path = "windows.levelup.path" },
+		{ type = "range", label = L.LvlTime, path = "windows.levelup.time", min = 0, max = 60, step = 5 },
+	}
+end
+
+function LU:OnLoad(e)
+	E, G, L = e, e.Gui, e.L
+	for k, v in pairs(STRINGS) do rawset(L, k, v) end
+	self:Build()
+	E:On("ThemeChanged", function() self:Build() end)
+	E:On("ProfileChanged", function() self:Build() end)
+	E.slash.levelup = function(s) self:Slash(s) end
+	for _, ev in ipairs({ "PlayerLevelChange", "PathLevelUp", "ToggleLevelUpUnlockWindow", "ToggleLevelUpUnlocks" }) do
+		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
+	end
+end

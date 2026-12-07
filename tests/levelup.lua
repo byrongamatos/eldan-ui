@@ -1,0 +1,131 @@
+-- The level-up window (EldanUI_Windows/LevelUp.lua) against the guide test's stub client (run after
+-- tests/communicator.lua): a level shows its abilities, points, stat gains and unlocks; an unlock click fires its
+-- event and marks it seen; the arrows page levels; the timer hides it (not under the mouse); path levels; the
+-- setting turns it off; a painted look's spark follows the Animations setting.
+local E, G = EldanUI_Shared, EldanUI_Shared.Gui
+local fired, viewed, printed = {}, {}, {}
+Event_FireGenericEvent = function(s) fired[#fired + 1] = s end
+local timers = {}
+ApolloTimer = { Create = function(n, bRepeat, fn) timers[fn] = n return { Stop = function() timers[fn] = nil end } end }
+local hp = 1000
+local unit = { GetMaxHealth = function() return hp end, GetAssaultPower = function() return 50 end, GetSupportPower = function() return 40 end }
+local function Sp(id) return { GetIcon = function() return "Icon" .. id end } end
+GameLib.LevelUpUnlockSystem = { Level = 1, Path = 2 }
+GameLib.GetPlayerUnit = function() return unit end
+GameLib.GetPlayerLevel = function() return 10 end
+GameLib.GetLevelCap = function() return 50 end
+GameLib.MarkLevelUpUnlockViewed = function(id) viewed[#viewed + 1] = id end
+GameLib.GetUnlocksForLevel = function(n, sys)
+	if sys == 1 and n == 10 then
+		return { { nLevel = 10, strHeader = "AMP point", strDescription = "Spend it in the builder", strIcon = "AmpIcon", tAction = { strEvent = "LevelUpUnlock_AMPPoint" }, nId = 5 },
+			{ nLevel = 10, strDescription = "Costume slot 2" } }
+	end
+	if sys == 2 and n == 3 then return { { strHeader = "Scanbot", strDescription = "New look" } } end
+	return {}
+end
+Spell = { CodeEnumSpellTag = { Path = 7 } }
+AbilityBook = { GetAvailablePower = function() return 2 end, GetAbilitiesList = function(tag)
+	if tag == 7 then return { { strName = "Summon", tTiers = { { nLevelReq = 1, splObject = Sp(1) }, { nLevelReq = 3, splObject = Sp(2) } } } } end
+	return { { strName = "New one", tTiers = { { nLevelReq = 10, splObject = Sp(3) } } },
+		{ strName = "Old one", tTiers = { { nLevelReq = 2, splObject = Sp(4) }, { nLevelReq = 10, splObject = Sp(5) } } } }
+end }
+E.Print = function(_, s) printed[#printed + 1] = s end
+E.db.profile.windows.levelup = { enabled = true, path = true, time = 15 }
+EldanUI_Windows = { parts = {} }
+dofile("EldanUI_Windows/LevelUp.lua")
+local LU = EldanUI_Windows.parts[1]
+LU:OnLoad(E)
+
+local mouse = false
+local function Hook()
+	local w = LU.wnd
+	w.GetAnchorOffsets = function() return -220, 150, 220, 250 end
+	w.SetAnchorOffsets = function(self, l, t, r, b) self.height = b - t end
+	w.ContainsMouse = function() return mouse end
+	w.IsVisible = function(self) return self.shown end
+	local function Rec(x)
+		x.shown, x.text, x.sprite, x.progress = false, false, false, false
+		x.Show = function(self, b) self.shown = b end
+		x.SetText = function(self, s) self.text = s end
+		x.SetSprite = function(self, s) self.sprite = s end
+		x.SetOpacity = function() end
+		x.SetProgress = function(self, f) self.progress = f end
+		for _, k in ipairs(x.kids or {}) do Rec(k) end
+	end
+	Rec(w)
+end
+Hook()
+local function F(name) return G.Find(LU.wnd, name) end
+
+-- A level: after a second, with the stats that came with it.
+LU:OnPlayerLevelChange(10, 0, 1)
+assert(timers.OnLevelReady == 1 and not LU.wnd.shown, "drawn a second later")
+hp = 1100
+LU:OnLevelReady()
+assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Sub").text == "You reached level 10!", "level and title")
+assert(F("Points").text == "Tier points: 1   AMP points: 2", "points: " .. F("Points").text)
+assert(F("Stats").text == "Max health +100", "stat gains: " .. F("Stats").text)
+assert(F("Abil1").shown and F("Abil1").sprite == "Icon3" and not F("Abil2").shown, "a new ability only (not another's later tier)")
+assert(F("Row1").shown and F("Row2").shown and not F("Row3").shown, "two unlocks")
+assert(G.Find(F("Row1"), "Header").text == "AMP point" and G.Find(F("Row2"), "Header").text == "Costume slot 2", "an unlock with no header shows its description")
+assert(timers.OnTick and F("Timer").shown and F("Timer").progress == 1, "the timer runs")
+
+-- A click on an unlock does what the stock one did.
+LU:Open(1)
+assert(fired[#fired] == "LevelUpUnlock_AMPPoint" and viewed[1] == 5, "fires the unlock's event and marks it seen")
+LU:Open(2)
+assert(#viewed == 1, "no id, nothing to mark")
+LU:OpenBuilder()
+assert(fired[#fired] == "ToggleAbilitiesWindow", "the Action Set Builder button")
+
+-- The timer: held under the mouse, hides at the end.
+mouse = true
+for _ = 1, 200 do LU:OnTick() end
+assert(LU.wnd.shown, "stays while the mouse is on it")
+mouse = false
+for _ = 1, 151 do if timers.OnTick then LU:OnTick() end end
+assert(not LU.wnd.shown and not timers.OnTick, "hides when its time is up")
+
+-- Paging: another level, nothing new there, no timer.
+LU:OnToggleLevelUpUnlockWindow()
+assert(LU.wnd.shown and F("Sub").text == "Unlocked at level 10" and not timers.OnTick and not F("Timer").shown, "the browser at your level")
+LU:Page(1)
+assert(F("Title").text == "Level 11" and G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level." and not F("Row2").shown, "an empty level")
+assert(F("Points").shown == false and F("Stats").shown == false and F("AbilLabel").shown == false, "empty lines hidden")
+LU:OnToggleLevelUpUnlockWindow()
+assert(not LU.wnd.shown, "toggles shut")
+
+-- A path level: the path's unlocks and its ability's new tier.
+LU:OnPathLevelUp(3, "You are now a Scanner")
+assert(F("Title").text == "Path level 3" and F("Sub").text == "You are now a Scanner" and F("Abil1").sprite == "Icon2", "path level")
+assert(G.Find(F("Row1"), "Header").text == "Scanbot", "path unlocks")
+LU:Hide()
+
+-- Turned off: nothing shows.
+E.db.profile.windows.levelup.enabled = false
+timers.OnLevelReady = nil
+LU:OnPlayerLevelChange(11, 0, 1)
+assert(not timers.OnLevelReady and not LU.pending, "off")
+E.db.profile.windows.levelup.enabled = true
+E.db.profile.windows.levelup.path = false
+LU:OnPathLevelUp(4, "")
+assert(not LU.wnd.shown, "path levels off")
+
+-- The slash commands: a preview at the nearest level with unlocks, the fields of an unlock.
+E.slash.levelup("test")
+assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Stats").text:find("Max health %+812"), "the preview")
+E.slash.levelup("dump")
+assert(printed[#printed]:find("strHeader=AMP point", 1, true) and printed[#printed]:find("tAction={strEvent:LevelUpUnlock_AMPPoint}", 1, true), "dump: " .. printed[#printed])
+
+-- A painted look: the spark behind the level, still with Animations off.
+dofile("EldanUI/Looks.lua")
+LU.view = nil
+E.db.profile.general.skin = { border = "crystal", bar = "look", panel = "look", accent = "cyan", anim = false }
+LU:Build()
+local burst = G.Find(LU.wnd, "Burst")
+assert(burst and burst.node.Sprite == "EldanLook_crystal_spark_still", "the spark, still: " .. tostring(burst and burst.node.Sprite))
+E.db.profile.general.skin.anim = true
+LU:Build()
+assert(G.Find(LU.wnd, "Burst").node.Sprite == "EldanLook_crystal_spark", "the spark, animated")
+E.db.profile.general.skin = nil
+print("level-up tests passed")
