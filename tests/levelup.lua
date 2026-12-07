@@ -215,6 +215,10 @@ assert(burst and burst.node.Sprite == "EldanLook_crystal_spark_still", "the spar
 E.db.profile.general.skin.anim = true
 LU:Build()
 assert(G.Find(LU.wnd, "Burst").node.Sprite == "EldanLook_crystal_spark", "the spark, animated")
+-- Drawn last, over the painted frame and the title strip; the timer in the title colour, not the frame's purple.
+local fill = G.Find(LU.wnd, "Fill").kids
+assert(fill[#fill].name == "Burst", "the spark is the last child: " .. tostring(fill[#fill].name))
+assert(F("Timer").node.BarColor == "ffffffff" and E:Theme().accent == "ffb044ff", "the timer is not the frame's colour: " .. tostring(F("Timer").node.BarColor))
 E.db.profile.general.skin = nil
 G.Create = create
 print("level-up tests passed")

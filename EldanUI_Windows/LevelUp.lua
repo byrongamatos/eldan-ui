@@ -125,10 +125,6 @@ function LU:Build()
 	local theme = E:Theme()
 	local skin = theme.skin
 	local kids = {}
-	-- A painted look's spark flares behind the level (its still twin with Animations off).
-	if skin.spark then
-		kids[#kids + 1] = { name = "Burst", anchor = { 0, 0, 0, 0, -18, -24, 46, 40 }, attrs = { Sprite = skin.spark, Picture = true, BGColor = "ffffffff", IgnoreMouse = true, NoClip = true } }
-	end
 	local function Small(name, a, fn, text) return G.Button(name, a, text, theme, fn) end
 	for _, k in ipairs({
 		G.Text("Title", { 0, 0, 1, 0, 10, 0, -96, HEAD }, "", { color = theme.title }),
@@ -161,7 +157,13 @@ function LU:Build()
 	end
 	kids[#kids + 1] = G.Button("Builder", { 0, 1, 0, 1, PAD, -36, PAD + 160, -12 }, L.LvlBuilder, theme, function() self:OpenBuilder() end)
 	kids[#kids + 1] = G.Button("Done", { 1, 1, 1, 1, -PAD - 90, -36, -PAD, -12 }, L.LvlClose, theme, function() self:Hide() end)
-	kids[#kids + 1] = G.Bar("Timer", { 0, 1, 1, 1, PAD, -8, -PAD, -4 }, theme.accent, nil, theme)
+	-- The title colour: a look's accent is its frame's edge colour too (Astral Crystal), and the bar on it vanished.
+	kids[#kids + 1] = G.Bar("Timer", { 0, 1, 1, 1, PAD, -8, -PAD, -4 }, theme.title, nil, theme)
+	-- A painted look's spark flares at the level (its still twin with Animations off). The last child: as the first it
+	-- was hidden under the painted frame (in the client).
+	if skin.spark then
+		kids[#kids + 1] = { name = "Burst", anchor = { 0, 0, 0, 0, -10, -18, 38, 30 }, attrs = { Sprite = skin.spark, Picture = true, BGColor = "ffffffff", IgnoreMouse = true, NoClip = true } }
+	end
 	self.wnd = G.Create(G.Window("EldanLevelUp", Default(), theme, kids, { Escapable = true }, { header = HEAD }), nil)
 	E:RegisterMover("levelup", self.wnd, L.LvlMover, Default)
 	G.Find(self.wnd, "Timer"):SetMax(1)
