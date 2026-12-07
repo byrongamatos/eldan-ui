@@ -52,6 +52,11 @@ FriendshipLib = {
 	SetPersonalPresenceState = Call("SetPersonalPresenceState"), SetPersonalIgnoreStrangersState = Call("SetPersonalIgnoreStrangersState"),
 	SetPublicNote = Call("SetPublicNote"), SetPublicDisplayName = Call("SetPublicDisplayName"),
 }
+-- No guild, circle, community or house until the hosted tabs' checks.
+local function Guild(e, name) return { GetType = function() return e end, GetName = function() return name end } end
+local guilds, house = {}, false
+GuildLib = { GuildType_Guild = 1, GuildType_Circle = 2, GuildType_Community = 7, GetGuilds = function() return guilds end }
+HousingLib = { IsResidenceOwner = function() return house end }
 local registerMover = E.RegisterMover
 local movers = {}
 E.RegisterMover = function(_, k, _, _, d) movers[k] = d end
@@ -66,6 +71,7 @@ local function Hook(w)
 		x.Show = function(self, b) self.shown = b end
 		x.SetText = function(self, s) self.text = s end
 		x.GetText = function(self) return self.text or "" end
+		x.Enable = function(self, b) self.enabled = b end
 		for _, k in ipairs(x.kids or {}) do Rec(k) end
 	end
 	Rec(w)
@@ -217,6 +223,79 @@ assert(S.wnd.shown and S.tab == "Account" and #Rows() == 3, "a rebuild keeps it 
 local d = movers.social()
 assert(d[7] - d[5] == 460 and d[8] - d[6] == 520, "the mover is the window's size")
 S.wnd:Close()
+
+-- The hosted tabs: a guild, two circles, a community; no house.
+local guild, c1, c2, comm = Guild(1, "The Guild"), Guild(2, "Crafters"), Guild(2, "Raiders"), Guild(7, "Hilltop")
+guilds = { guild, c1, Guild(4, "An arena team"), c2, comm }
+local function Count(name) local n = 0 for _, f in ipairs(fired) do if f[1] == name then n = n + 1 end end return n end
+fired = {}
+S:OnGenericEvent_OpenGuildPanel()
+local init = Fired("GenericEvent_InitializeGuild")
+assert(S.tab == "Guild" and init and init[2] == F("PaneGuild") and init[3] == guild, "the Guild tab: the stock pane in ours, with the guild")
+assert(F("PaneGuild").shown and not F("List").shown and not F("Footer").shown and not F("PaneCircle").shown, "only the pane shows")
+S:ShowTab("Guild")
+S:Refresh()
+assert(Count("GenericEvent_InitializeGuild") == 1, "built once only")
+-- The second row: Guild, the two circles by name, Neighbors (greyed, no house), Community; no third circle.
+assert(F("TabCircle1").shown and F("TabCircle2").shown and not F("TabCircle3").shown and F("TabCommunity").shown, "the tabs you have")
+assert(G.Find(F("TabCircle2"), "Label").text == "Raiders" and F("TabNeighbors").enabled == false, "circle names; Neighbors greyed")
+local seven = {}
+for i = 1, 7 do seven[i] = Guild(2, "C" .. i) end
+local keep = guilds
+guilds = seven
+assert(#S.Guilds().circles == 5, "five circles at most (a sixth has no tab)")
+guilds = keep
+-- Circles: one pane, built again for another circle.
+S:ShowTab("Circle", 2)
+assert(Fired("GenericEvent_InitializeCircles")[3] == c2 and Fired("GenericEvent_InitializeCircles")[2] == F("PaneCircle"), "the second circle")
+S:ShowTab("Circle", 1)
+S:ShowTab("Circle", 1)
+assert(Count("GenericEvent_InitializeCircles") == 2 and Fired("GenericEvent_InitializeCircles")[3] == c1, "another circle: built again, once")
+-- Neighbors without a house: back to Friends, nothing built.
+S:ShowTab("Neighbors")
+assert(S.tab == "Friends" and Count("GenericEvent_InitializeNeighbors") == 0 and F("List").shown, "no house: no Neighbors")
+house = true
+S:ShowTab("Neighbors")
+assert(Count("GenericEvent_InitializeNeighbors") == 1 and F("TabNeighbors").enabled == true, "with a house")
+-- Closed: the built panes are told (not the others); opened again, built again.
+S.wnd:Close()
+S:OnClosed()
+assert(Count("GenericEvent_DestroyGuild") == 1 and Count("GenericEvent_DestroyCircles") == 1 and Count("GenericEvent_DestroyNeighbors") == 1
+	and Count("GenericEvent_DestroyCommunities") == 0, "closing destroys what was built")
+S:OnToggleGuild()
+assert(S.wnd.shown and Count("GenericEvent_InitializeGuild") == 2, "the guild key opens it on Guild, built again")
+S:OnToggleGuild()
+assert(not S.wnd.shown, "and toggles it shut")
+-- Leaving the guild while on its tab: back to Friends.
+S:Open("Guild")
+guilds = { c1, c2, comm }
+S:Refresh()
+assert(S.tab == "Friends" and not F("TabGuild").shown and F("List").shown, "no guild: Friends")
+-- A rebuild (a new look) on a hosted tab: the old pane is let go, the new one built.
+S:ShowTab("Community")
+local nDestroy = Count("GenericEvent_DestroyCommunities")
+S:Build()
+assert(Count("GenericEvent_DestroyCommunities") == nDestroy + 1 and Fired("GenericEvent_InitializeCommunities")[2] == F("PaneCommunity"), "a rebuild moves the pane")
+S.wnd:Close()
+
+-- The Panels data texts: a left click opens the window on Friends or Guild, a right click keeps the whisper list.
+local registerAddon, P = Apollo.RegisterAddon, nil
+Apollo.RegisterAddon = function(a) P = a end
+dofile("EldanUI_Panels/Panels.lua")
+Apollo.RegisterAddon = registerAddon
+local listed = 0
+P.ShowList = function() listed = listed + 1 end
+P.Click(P.DT.friends, nil, GameLib.CodeEnumInputMouse.Left)
+assert(Fired("GenericEvent_OpenFriendsPanel") and listed == 0, "Friends: left click opens the window")
+P.Click(P.DT.guild, nil, GameLib.CodeEnumInputMouse.Left)
+assert(Fired("GenericEvent_OpenGuildPanel") and listed == 0, "Guild: left click opens the window")
+P.Click(P.DT.friends, nil, GameLib.CodeEnumInputMouse.Right)
+P.Click(P.DT.guild, nil, GameLib.CodeEnumInputMouse.Right)
+assert(listed == 2, "right click: the whisper list")
+local nClick = 0
+P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Left)
+P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Right)
+assert(nClick == 1, "a data text with no window: left click as before, right click nothing")
 
 G.Create, E.RegisterMover, Apollo.GetString = create, registerMover, getString
 print("social tests passed")

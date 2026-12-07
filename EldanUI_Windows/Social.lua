@@ -1,6 +1,7 @@
 -- Eldan UI social window: replaces the stock Social frame (SocialPanel) and its friends list (FriendsList).
 -- Tabs: Friends, Account (account friends and their characters), Requests (friend and account invites), Ignored
--- (ignores and rivals). Rows: a status light, the name in class colour, level, zone or how long ago, the note; a
+-- (ignores and rivals); then Guild, each Circle, Neighbors and Community, where the stock panes (the Guild, Circles,
+-- NeighborList and Communities addons) build themselves inside our frame, as they did inside the stock one. Rows: a status light, the name in class colour, level, zone or how long ago, the note; a
 -- double-click whispers, a right-click opens the client's friend menu (invite, remove, note, report...). The footer
 -- adds friends, rivals, ignores and account friends, and sets your presence, "ignore strangers", your public note
 -- and display name. We post the friends list's chat lines ourselves: friends coming online and going offline (with
@@ -15,7 +16,8 @@ local E, G, L
 local STRINGS = {
 	WindowsSocial = "Social", SocTitle = "Social", SocOnline = "%d online", SocMover = "Social",
 	SocFriends = "Friends", SocAccount = "Account", SocRequests = "Requests", SocRequestsN = "Requests (%d)",
-	SocIgnored = "Ignored",
+	SocIgnored = "Ignored", SocGuild = "Guild", SocNeighbors = "Neighbors", SocCommunity = "Community",
+	SocNoResidence = "Neighbors need a house of your own.",
 	SocAddFriend = "Add friend", SocAddRival = "Add rival", SocIgnore = "Ignore", SocAddAccount = "Add by email",
 	SocPresence = "Presence", SocAvailable = "Available", SocAway = "Away", SocBusy = "Busy", SocInvisible = "Invisible",
 	SocStrangers = "Ignore strangers", SocNote = "Note", SocName = "Name",
@@ -31,8 +33,11 @@ local STRINGS = {
 	SocShowOffline = "Show offline friends", SocOpenInvite = "Open on a new friend request",
 }
 
-local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 64
+local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
 local TABS = { "Friends", "Account", "Requests", "Ignored" }
+-- The tabs hosting a stock pane: the suffix of its GenericEvent_Initialize<X> / GenericEvent_Destroy<X> events.
+local HOSTED = { Guild = "Guild", Circle = "Circles", Neighbors = "Neighbors", Community = "Communities" }
+local CIRCLES = 5
 local GREEN, AMBER, RED, GREY = "ff40d060", "ffe0a030", "ffe04848", "ff6e6e6e"
 
 local function Cfg() return E.db.profile.windows.social end
@@ -182,7 +187,10 @@ end
 
 function S:Build()
 	local open = self.wnd and self.wnd:IsValid() and self.wnd:IsVisible()
-	if self.wnd and self.wnd:IsValid() then self.wnd:Destroy() end
+	if self.wnd and self.wnd:IsValid() then
+		self:OnClosed() -- the stock panes let go of the old window
+		self.wnd:Destroy()
+	end
 	local theme = E:Theme()
 	local P = FriendshipLib
 	local me = P.GetPersonalStatus and P.GetPersonalStatus() or {}
@@ -211,6 +219,19 @@ function S:Build()
 	for i, tab in ipairs(TABS) do
 		kids[#kids + 1] = G.Button("Tab" .. tab, { 0, 0, 0, 0, 8 + (i - 1) * w, HEAD + 6, 8 + i * w - 4, HEAD + 30 }, L["Soc" .. tab], theme,
 			function() self:ShowTab(tab) end)
+	end
+	-- The second row: Guild, the circles, Neighbors, Community (Fill places the ones you have); a pane for each.
+	local second = { "Guild" }
+	for i = 1, CIRCLES do second[#second + 1] = "Circle" .. i end
+	second[#second + 1] = "Neighbors"
+	second[#second + 1] = "Community"
+	for _, tab in ipairs(second) do
+		local n = tonumber(tab:match("%d+$"))
+		kids[#kids + 1] = G.Button("Tab" .. tab, { 0, 0, 0, 0, 0, HEAD + 34, 0, HEAD + 58 }, L["Soc" .. tab] or "", theme,
+			function() self:ShowTab(n and "Circle" or tab, n) end)
+	end
+	for key in pairs(HOSTED) do
+		kids[#kids + 1] = { name = "Pane" .. key, anchor = { 0, 0, 1, 1, 8, TOP, -8, -6 }, attrs = { IgnoreMouse = false } }
 	end
 	local spec = G.Window("EldanSocial", Default(), theme, kids, { Escapable = true }, { header = HEAD })
 	spec.on = { WindowClosed = function(wnd, wndControl) if wnd == wndControl then self:OnClosed() end end }
@@ -275,10 +296,72 @@ function S:Rows(tab)
 	return {}
 end
 
+-- Your guild, circles (at most five) and community, from the client's list.
+function S.Guilds()
+	local t = { circles = {} }
+	for _, g in ipairs(GuildLib.GetGuilds() or {}) do
+		local e = g:GetType()
+		if e == GuildLib.GuildType_Guild then t.guild = g
+		elseif e == GuildLib.GuildType_Community then t.community = g
+		elseif e == GuildLib.GuildType_Circle and #t.circles < CIRCLES then t.circles[#t.circles + 1] = g end
+	end
+	return t
+end
+
+-- The second row of tabs: the ones you have, left to right (Neighbors always, greyed without a house).
+function S:SecondRow(theme)
+	local wnd, gs = self.wnd, S.Guilds()
+	local shown = {}
+	local function Tab(name, bShow, strLabel)
+		local btn = G.Find(wnd, "Tab" .. name)
+		btn:Show(bShow, true)
+		if bShow then
+			shown[#shown + 1] = btn
+			if strLabel then G.Find(btn, "Label"):SetText(strLabel) end
+		end
+		return btn
+	end
+	Tab("Guild", gs.guild ~= nil)
+	for i = 1, CIRCLES do Tab("Circle" .. i, gs.circles[i] ~= nil, gs.circles[i] and gs.circles[i]:GetName()) end
+	local bHouse = HousingLib and HousingLib.IsResidenceOwner and HousingLib.IsResidenceOwner() or false
+	local nb = Tab("Neighbors", true)
+	nb:Enable(bHouse)
+	nb:SetTooltip(bHouse and "" or L.SocNoResidence)
+	Tab("Community", gs.community ~= nil)
+	local w = (WIDTH - 16) / math.max(#TABS, #shown)
+	for i, btn in ipairs(shown) do btn:SetAnchorOffsets(8 + (i - 1) * w, HEAD + 34, 8 + i * w - 4, HEAD + 58) end
+	for key in pairs(HOSTED) do
+		local name = key == "Circle" and "Circle" .. (self.circle or 0) or key
+		local btn = G.Find(wnd, "Tab" .. name)
+		if btn then G.Find(btn, "Label"):SetTextColor(self.tab == key and theme.accent or theme.text) end
+	end
+	return gs, bHouse
+end
+
+-- A hosted tab: the stock addon builds its pane into ours once (a circle again when another circle is picked).
+function S:Host(key, gs)
+	local g = key == "Guild" and gs.guild or key == "Community" and gs.community or key == "Circle" and gs.circles[self.circle or 1] or nil
+	local data = g or true
+	if self.hosted[key] == data then return end
+	self.hosted[key] = data
+	Event_FireGenericEvent("GenericEvent_Initialize" .. HOSTED[key], G.Find(self.wnd, "Pane" .. key), g)
+end
+
 function S:Fill()
 	local wnd = self.wnd
 	if not (wnd and wnd:IsValid() and wnd:IsVisible()) then return end
 	local theme = E:Theme()
+	local gs, bHouse = self:SecondRow(theme)
+	-- A hosted tab whose guild, circle or house is gone: back to Friends.
+	local key = HOSTED[self.tab] and self.tab
+	if key and not ((key == "Guild" and gs.guild) or (key == "Community" and gs.community) or (key == "Circle" and gs.circles[self.circle or 1])
+		or (key == "Neighbors" and bHouse)) then
+		self.tab, key = "Friends", nil
+	end
+	for k in pairs(HOSTED) do G.Find(wnd, "Pane" .. k):Show(k == key, true) end
+	G.Find(wnd, "List"):Show(not key, true)
+	G.Find(wnd, "Footer"):Show(not key, true)
+	if key then self:Host(key, gs) end
 	local nNew = self:NewRequests()
 	for _, tab in ipairs(TABS) do
 		local btn = G.Find(wnd, "Tab" .. tab)
@@ -309,8 +392,9 @@ function S:Seen(id, bAccount)
 	Event_FireGenericEvent("EventGeneric_FriendInviteSeen", id)
 end
 
-function S:ShowTab(tab)
+function S:ShowTab(tab, nCircle)
 	self.tab = tab
+	if nCircle then self.circle = nCircle end
 	if tab == "Requests" then
 		for _, t in ipairs(FriendshipLib.GetInviteList() or {}) do if t.bIsNew and not self.seen[t.nId] then self:Seen(t.nId) end end
 		for _, t in ipairs(FriendshipLib.GetAccountInviteList() or {}) do if t.bIsNew and not self.seen["a" .. t.nId] then self:Seen(t.nId, true) end end
@@ -319,11 +403,11 @@ function S:ShowTab(tab)
 	self:Fill()
 end
 
-function S:Open(tab)
+function S:Open(tab, nCircle)
 	if not (self.wnd and self.wnd:IsValid()) then self:Build() end
 	self.wnd:Show(true, true)
 	self.wnd:ToFront()
-	self:ShowTab(tab or self.tab or "Friends")
+	self:ShowTab(tab or self.tab or "Friends", nCircle)
 end
 
 function S:Toggle(tab)
@@ -331,7 +415,11 @@ function S:Toggle(tab)
 	self:Open(tab)
 end
 
-function S:OnClosed() end
+-- Closed (Escape, x, a rebuild): the stock panes are told, as the stock frame told them, and built again next time.
+function S:OnClosed()
+	for key in pairs(self.hosted) do Event_FireGenericEvent("GenericEvent_Destroy" .. HOSTED[key]) end
+	self.hosted = {}
+end
 
 -- Actions ------------------------------------------------------------------------------------------------------------
 
@@ -406,26 +494,27 @@ function S:Options()
 	}
 end
 
--- The stock window's key and events, each on its tab.
+-- The stock window's keys and events, each on its tab (false: the last one).
 local OPENS = { ToggleSocialWindow = false, InvokeFriendsList = "Friends", GenericEvent_OpenFriendsPanel = "Friends",
-	EventGeneric_OpenSocialPanel = false }
+	EventGeneric_OpenSocialPanel = false, GenericEvent_OpenGuildPanel = "Guild", ToggleGuild = "Guild", InvokeNeighborsList = "Neighbors" }
 
 function S:OnLoad(e)
 	E, G, L = e, e.Gui, e.L
 	for k, v in pairs(STRINGS) do rawset(L, k, v) end
-	self.seen, self.zones = {}, {}
+	self.seen, self.zones, self.hosted = {}, {}, {}
 	self:Build()
 	E:On("ThemeChanged", function() self:Build() end)
 	E:On("ProfileChanged", function() self:Build() end)
 	E.slash.social = function() self:Toggle() end
 	for ev, tab in pairs(OPENS) do
-		self["On" .. ev] = function(s) if tab then s:Open(tab) else s:Toggle() end end
+		-- The keys toggle it (on their tab); the other events open it.
+		self["On" .. ev] = function(s) if ev:find("^Toggle") then s:Toggle(tab or nil) else s:Open(tab or nil) end end
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
 	for _, ev in ipairs({ "FriendshipLoaded", "FriendshipAdd", "FriendshipRemove", "FriendshipUpdate",
 		"FriendshipInviteRemoved", "FriendshipRequestWithdrawn", "FriendshipAccountFriendsRecieved", "FriendshipAccountDataUpdate",
 		"FriendshipAccountFriendRemoved", "FriendshipAccountInviteRemoved", "FriendshipAccountPersonalStatusUpdate",
-		"FriendshipAccountCharacterLevelUpdate" }) do
+		"FriendshipAccountCharacterLevelUpdate", "GuildChange" }) do
 		Apollo.RegisterEventHandler(ev, "Refresh", self)
 	end
 	for _, ev in ipairs({ "FriendshipUpdateOnline", "FriendshipResult", "FriendshipLocation", "FriendshipInvitesRecieved", "FriendshipAccountInvitesRecieved",

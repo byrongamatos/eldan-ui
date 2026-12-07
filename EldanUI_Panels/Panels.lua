@@ -39,8 +39,10 @@ local function Currency(strName)
 	return m and m:GetAmount() or 0
 end
 
--- Each data text: text() for the strip, tip() for its tooltip, click(wnd) optional.
+-- Each data text: text() for the strip, tip() for its tooltip, click(wnd) optional; open() optional: a left click
+-- opens a window and the right click does click(wnd).
 local DT = {}
+P.DT = DT
 
 DT.durability = {
 	label = "DtDurability",
@@ -166,6 +168,7 @@ DT.friends = {
 	text = function() return string.format(L.Friends, #OnlineFriends()) end,
 	tip = function() return NameList(OnlineFriends()) end,
 	click = function(wnd) P:ShowList(wnd, OnlineFriends(), Whisper) end,
+	open = function() Event_FireGenericEvent("GenericEvent_OpenFriendsPanel") end,
 }
 
 DT.guild = {
@@ -181,6 +184,7 @@ DT.guild = {
 		return guild:GetName() .. "\n\n" .. NameList(OnlineGuild())
 	end,
 	click = function(wnd) P:ShowList(wnd, OnlineGuild(), Whisper) end,
+	open = function() Event_FireGenericEvent("GenericEvent_OpenGuildPanel") end,
 }
 
 DT.bags = {
@@ -194,6 +198,16 @@ DT.bags = {
 P.dtOrder = { "durability", "credits", "system", "progress", "friends", "guild", "bags" }
 
 -- Panel layout ---------------------------------------------------------------------------------
+
+-- A click on a data text: left opens its window (else its click), right its click when the left opens a window.
+function P.Click(dt, wnd, eButton)
+	local M = GameLib.CodeEnumInputMouse
+	if eButton == M.Left then
+		if dt.open then dt.open() elseif dt.click then dt.click(wnd) end
+	elseif eButton == M.Right and dt.open and dt.click then
+		dt.click(wnd)
+	end
+end
 
 local function PanelDefault(strSide)
 	return function()
@@ -245,7 +259,7 @@ function P:BuildPanel(strSide, theme)
 					if wnd == wndControl and dt.tip then wnd:SetTooltip(dt.tip()) end
 				end,
 				MouseButtonUp = function(wnd, wndControl, eButton)
-					if wnd == wndControl and dt.click and eButton == GameLib.CodeEnumInputMouse.Left then dt.click(wnd) end
+					if wnd == wndControl then P.Click(dt, wnd, eButton) end
 				end,
 			}
 		end
