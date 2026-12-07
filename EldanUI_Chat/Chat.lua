@@ -16,7 +16,7 @@ local STRINGS = {
 	ChatWhisperSound = "Sound on whispers", ChatHeight = "Height", ChatSide = "Dock above", SideLeft = "Left panel",
 	SideRight = "Right panel", ChatLines = "Lines kept per tab", Copy = "Copy", CopyTitle = "Select the text and press Ctrl+C.",
 	UrlTitle = "Copy the address with Ctrl+C and paste it into your browser.", Close = "Close",
-	WhisperTo = "To ", WhisperFrom = "From ", UnknownCommand = "Unknown command: /%s",
+	WhisperTo = "To ", WhisperFrom = "From ", ChatUnknownCommand = "Unknown command: /%s",
 	TellFailed = "%s is not online.", ChatJoined = "Joined channel %s.", ChatLeft = "Left channel %s.",
 	ChatError = "Chat: %s refused the message (error %d).",
 	StepChat = "Chat", StepChatText = "Pick the chat tabs, the text size and where the chat sits. You can change all of it later in the settings, and drag the chat in move mode.",
@@ -386,7 +386,7 @@ function C:OnInputReturn(wndEdit)
 		if tInput.bValidCommand then
 			ChatSystemLib.Command(strText)
 		else
-			Post(CH.Command, string.format(L.UnknownCommand, tostring(tInput.strCommand)))
+			Post(CH.Command, string.format(L.ChatUnknownCommand, tostring(tInput.strCommand)))
 		end
 		return
 	end

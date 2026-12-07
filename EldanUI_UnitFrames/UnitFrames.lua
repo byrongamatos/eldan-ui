@@ -12,7 +12,7 @@ local STRINGS = {
 	UnitPlayer = "Player", UnitTarget = "Target", UnitTargetTarget = "Target of target", UnitFocus = "Focus",
 	UnitFocusTarget = "Focus target", UnitPet1 = "Pet 1", UnitPet2 = "Pet 2", UnitMount = "Mount or vehicle",
 	CastBarOf = "%s cast bar", ClassResource = "Class resource",
-	ShowFrame = "Show", Width = "Width", BarHeight = "Health bar height", HealthText = "Health text",
+	ShowFrame = "Show", Width = "Width", UfHealthBarHeight = "Health bar height", HealthText = "Health text",
 	ShowCastBars = "Cast bars", ShowAuras = "Buffs and debuffs on player and target", Portrait = "3D portrait",
 	CCStun = "Stun", CCKnockdown = "Knockdown", CCFear = "Fear", CCSleep = "Sleep", CCPolymorph = "Polymorph",
 	CCHold = "Hold", CCDisorient = "Disorient", CCBlind = "Blind", CCSilence = "Silence", CCDisarm = "Disarm",
@@ -534,7 +534,7 @@ local function UnitOptions()
 			opts[#opts + 1] = { type = "header", label = L[def.label] }
 			opts[#opts + 1] = { type = "toggle", label = L.ShowFrame, path = p .. "enabled" }
 			opts[#opts + 1] = { type = "range", label = L.Width, path = p .. "width", min = 60, max = 480, step = 4 }
-			opts[#opts + 1] = { type = "range", label = L.BarHeight, path = p .. "height", min = 8, max = 80, step = 2 }
+			opts[#opts + 1] = { type = "range", label = L.UfHealthBarHeight, path = p .. "height", min = 8, max = 80, step = 2 }
 			opts[#opts + 1] = { type = "select", label = L.HealthText, path = p .. "healthText", values = tags }
 			if def.cast then opts[#opts + 1] = { type = "toggle", label = L.Portrait, path = p .. "portrait" } end
 		end

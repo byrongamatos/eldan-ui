@@ -202,12 +202,14 @@ function M:Build()
 	self.wnd = G.Create({ name = "EldanUIMinimap", anchor = Default(), attrs = { IgnoreMouse = true }, children = children }, nil)
 	self.map = G.Find(self.wnd, "Map")
 	self.eEvent = self.map:CreateOverlayType()
+	E.minimap = self.map -- for other modules' pins (the levelling guide); they re-pin on MinimapBuilt
 	E:RegisterMover("minimap", self.wnd, L.Minimap, Default)
 	self:ReAddUnits()
 	self:UpdateQuests()
 	self:UpdatePath()
 	self:UpdateEvents()
 	self:OnTimer()
+	E:Fire("MinimapBuilt", self.map)
 end
 
 local function Options()
