@@ -1,6 +1,6 @@
--- Eldan UI windows: our own versions of the stock vendor, character, quest and loot windows. Each lives in its
--- own file and adds itself to W.parts: { key, defaults, OnLoad(E), Options() }. Their settings share one
--- "windows" section and one settings page.
+-- Eldan UI windows: our own versions of the stock vendor, character, quest, loot and communicator windows. Each
+-- lives in its own file and adds itself to W.parts: { key, defaults, OnLoad(E), Options() }. Their settings share
+-- one "windows" section and one settings page.
 
 local W = { parts = {} }
 EldanUI_Windows = W

@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Addon Name="EldanUI_Windows" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI windows: vendor and repair, character sheet, quest log and objective tracker, and loot rolls.">
+<Addon Name="EldanUI_Windows" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI windows: vendor and repair, character sheet, quest log and objective tracker, loot rolls, and the communicator.">
     <ReplaceAddon Name="Vendor"/>
     <ReplaceAddon Name="Character"/>
     <ReplaceAddon Name="QuestTracker"/>
     <ReplaceAddon Name="QuestLog"/>
     <ReplaceAddon Name="NeedVsGreed"/>
     <ReplaceAddon Name="LootNotificationWindow"/>
+    <ReplaceAddon Name="Datachron"/>
+    <ReplaceAddon Name="CommDisplay"/>
     <Script Name="Windows.lua"/>
     <Script Name="Vendor.lua"/>
     <Script Name="Loot.lua"/>
     <Script Name="Character.lua"/>
     <Script Name="Quests.lua"/>
+    <Script Name="Communicator.lua"/>
 </Addon>
