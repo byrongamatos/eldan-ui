@@ -208,7 +208,7 @@ assert(Called("AccountInviteMarkSeen")[2] == 8 and #Rows() == 2, "account reques
 S.rows[2].buttons[1][2]()
 assert(Called("AccountInviteRespond")[2] == 8 and Called("AccountInviteRespond")[3] == true, "account Accept")
 -- The client's list lags its events: Decline, then FriendshipInviteRemoved while the invite is still listed; a moment
--- later the list is right and the row goes (Dwight's check: 1 entry at the event, 0 after 0.2 s).
+-- later the list is right and the row goes (a client check: 1 entry at the event, 0 after 0.2 s).
 local fresh = invites
 invites = { invites[1] }
 S:ShowTab("Requests")
@@ -393,7 +393,7 @@ S:ShowTab("Circle", 1)
 S:ShowTab("Circle", 2)
 S:ShowTab("Circle", 1)
 assert(Count("GenericEvent_InitializeCircles") == 4 and Live("Circles") == 1 and Fired("GenericEvent_InitializeCircles")[3] == c1, "circle 2, 1, 2, 1: one pane at a time")
--- Only the circle showing is in the accent; on another tab neither is (Dwight's check: both stayed blue).
+-- Only the circle showing is in the accent; on another tab neither is (a client check: both stayed blue).
 local function Colour(tab) return G.Find(F("Tab" .. tab), "Label").color end
 local theme = E:Theme()
 assert(Colour("Circle1") == theme.accent and Colour("Circle2") == theme.text, "circle 1 showing: circle 2 not selected")
@@ -499,7 +499,7 @@ P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInp
 P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Right)
 assert(nClick == 1, "a data text with no window: left click as before, right click nothing")
 -- The Menu: every entry shows its key on hover (its binding, the entry's second parameter); none when unbound or
--- without a binding (Dwight's check: hovering Social showed no key).
+-- without a binding (a client check: hovering Social showed no key).
 STR.HUDAlert_Unbound = "<Unbound>"
 local keyBinding = GameLib.GetKeyBinding
 GameLib.GetKeyBinding = function(s) return ({ Social = "O", ToggleBags = "B" })[s] or "<Unbound>" end
