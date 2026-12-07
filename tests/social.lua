@@ -247,16 +247,17 @@ assert(#calls == nCalls, "unchanged or empty: nothing sent")
 local userText, isValid, filter = GameLib.CodeEnumUserText, GameLib.IsTextValid, GameLib.CodeEnumUserTextFilterClass
 GameLib.CodeEnumUserText = { FriendshipAccountPublicNote = 1, FriendshipAccountName = 2 }
 GameLib.CodeEnumUserTextFilterClass = { Strict = 0 }
-GameLib.IsTextValid = function(str, e) return not str:find("bad", 1, true) and e ~= nil end
+local checked
+GameLib.IsTextValid = function(str, e) checked = e return not str:find("bad", 1, true) and e ~= nil end
 S:SetStatus("strPublicNote", "bad words")
 S:SetStatus("strDisplayName", "bad")
 assert(#calls == nCalls, "the client refuses: nothing sent")
 local edit = G.Find(G.Find(F("PublicNote"), "Input"), "Edit")
 edit:SetText(" back soon ")
 Signal(edit, "EditBoxReturn", edit, edit)
-assert(calls[#calls][1] == "SetPublicNote" and calls[#calls][2] == "back soon", "the note field sends a new note")
+assert(calls[#calls][1] == "SetPublicNote" and calls[#calls][2] == "back soon" and checked == 1, "the note field sends a new note, checked as a note")
 S:SetStatus("strDisplayName", "Mia")
-assert(calls[#calls][1] == "SetPublicDisplayName" and calls[#calls][2] == "Mia", "a new name")
+assert(calls[#calls][1] == "SetPublicDisplayName" and calls[#calls][2] == "Mia" and checked == 2, "a new name, checked as a name")
 GameLib.CodeEnumUserText, GameLib.IsTextValid, GameLib.CodeEnumUserTextFilterClass = userText, isValid, filter
 
 -- Every setting has its entry.
@@ -348,6 +349,12 @@ guilds = { Guild(1, "New Guild"), c1, c2, comm }
 S:Refresh()
 assert(Live("Guild") == 1 and Count("GenericEvent_InitializeGuild") == nInit + 1, "a new guild: built once, the old one let go")
 S.wnd:Close()
+-- No guild: the Guild key opens on Friends, and a second press closes it.
+guilds = { c1, c2, comm }
+S:OnToggleGuild()
+assert(S.wnd.shown and S.tab == "Friends", "no guild: the guild key opens Friends")
+S:OnToggleGuild()
+assert(not S.wnd.shown, "no guild: the guild key again closes it")
 guilds = { guild, c1, c2, comm }
 -- Leaving the guild while on its tab: back to Friends.
 S:Open("Guild")

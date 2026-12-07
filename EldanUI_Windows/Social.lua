@@ -440,10 +440,13 @@ function S:Open(tab, nCircle)
 	self:ShowTab(tab or self.tab or "Friends", nCircle)
 end
 
--- A key closes the window when it shows that key's tab (the Social key: any); on another tab it switches there.
+-- A key closes the window when it shows that key's tab, or the tab the key fell back to (the Guild key with no
+-- guild: Friends); the Social key: any tab. On another tab it switches there.
 function S:Toggle(tab)
-	if self.wnd and self.wnd:IsValid() and self.wnd:IsVisible() and (not tab or tab == self.tab) then return self.wnd:Close() end
+	local shown = self.wnd and self.wnd:IsValid() and self.wnd:IsVisible()
+	if shown and (not tab or tab == self.tab or (tab == self.asked and self.tab == self.landed)) then return self.wnd:Close() end
 	self:Open(tab)
+	self.asked, self.landed = tab, self.tab
 end
 
 -- Closed (Escape, x, a rebuild): the stock panes are told, as the stock frame told them, and built again next time.
