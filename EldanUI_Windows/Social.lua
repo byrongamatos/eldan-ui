@@ -46,6 +46,11 @@ local TABS = { "Friends", "Account", "Requests", "Ignored", "Who" }
 -- The tabs hosting a stock pane: the suffix of its GenericEvent_Initialize<X> / GenericEvent_Destroy<X> events.
 local HOSTED = { Guild = "Guild", Circle = "Circles", Neighbors = "Neighbors", Community = "Communities" }
 local CIRCLES = 5
+-- The second row of tabs.
+local SECOND = { "Guild" }
+for i = 1, CIRCLES do SECOND[#SECOND + 1] = "Circle" .. i end
+SECOND[#SECOND + 1] = "Neighbors"
+SECOND[#SECOND + 1] = "Community"
 local GREEN, AMBER, RED, GREY = "ff40d060", "ffe0a030", "ffe04848", "ff6e6e6e"
 
 local function Cfg() return E.db.profile.windows.social end
@@ -247,11 +252,7 @@ function S:Build()
 			function() self:ShowTab(tab) end)
 	end
 	-- The second row: Guild, the circles, Neighbors, Community (Fill places the ones you have); a pane for each.
-	local second = { "Guild" }
-	for i = 1, CIRCLES do second[#second + 1] = "Circle" .. i end
-	second[#second + 1] = "Neighbors"
-	second[#second + 1] = "Community"
-	for _, tab in ipairs(second) do
+	for _, tab in ipairs(SECOND) do
 		local n = tonumber(tab:match("%d+$"))
 		kids[#kids + 1] = G.Button("Tab" .. tab, { 0, 0, 0, 0, 0, HEAD + 34, 0, HEAD + 58 }, L["Soc" .. tab] or "", theme,
 			function() self:ShowTab(n and "Circle" or tab, n) end)
@@ -360,10 +361,10 @@ function S:SecondRow(theme)
 	Tab("Community", gs.community ~= nil)
 	local w = (WIDTH - 16) / math.max(#TABS, #shown)
 	for i, btn in ipairs(shown) do btn:SetAnchorOffsets(8 + (i - 1) * w, HEAD + 34, 8 + i * w - 4, HEAD + 58) end
-	for key in pairs(HOSTED) do
-		local name = key == "Circle" and "Circle" .. (self.circle or 0) or key
-		local btn = G.Find(wnd, "Tab" .. name)
-		if btn then G.Find(btn, "Label"):SetTextColor(self.tab == key and theme.accent or theme.text) end
+	-- Every tab of the row coloured, the one showing in the accent (only the circle showing, of several).
+	for _, name in ipairs(SECOND) do
+		local on = name == self.tab or (self.tab == "Circle" and name == "Circle" .. (self.circle or 1))
+		G.Find(G.Find(wnd, "Tab" .. name), "Label"):SetTextColor(on and theme.accent or theme.text)
 	end
 	return gs, bHouse
 end

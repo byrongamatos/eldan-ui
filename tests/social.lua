@@ -79,6 +79,7 @@ local function Hook(w)
 		x.SetText = function(self, s) self.text = s end
 		x.GetText = function(self) return self.text or "" end
 		x.Enable = function(self, b) self.enabled = b end
+		x.SetTextColor = function(self, c) self.color = c end
 		for _, k in ipairs(x.kids or {}) do Rec(k) end
 	end
 	Rec(w)
@@ -356,6 +357,15 @@ S:ShowTab("Circle", 1)
 S:ShowTab("Circle", 2)
 S:ShowTab("Circle", 1)
 assert(Count("GenericEvent_InitializeCircles") == 4 and Live("Circles") == 1 and Fired("GenericEvent_InitializeCircles")[3] == c1, "circle 2, 1, 2, 1: one pane at a time")
+-- Only the circle showing is in the accent; on another tab neither is (Dwight's check: both stayed blue).
+local function Colour(tab) return G.Find(F("Tab" .. tab), "Label").color end
+local theme = E:Theme()
+assert(Colour("Circle1") == theme.accent and Colour("Circle2") == theme.text, "circle 1 showing: circle 2 not selected")
+S:ShowTab("Circle", 2)
+assert(Colour("Circle2") == theme.accent and Colour("Circle1") == theme.text, "circle 2 showing: circle 1 not selected")
+S:ShowTab("Account")
+assert(Colour("Circle1") == theme.text and Colour("Circle2") == theme.text and Colour("Account") == theme.accent, "the Account tab: no circle selected")
+S:ShowTab("Circle", 1)
 -- Neighbors without a house: back to Friends, nothing built.
 S:ShowTab("Neighbors")
 assert(S.tab == "Friends" and Count("GenericEvent_InitializeNeighbors") == 0 and F("List").shown, "no house: no Neighbors")
