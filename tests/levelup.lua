@@ -37,6 +37,8 @@ E.Print = function(_, s) printed[#printed + 1] = s end
 -- windows.levelup) and a player unit at load (a /reloadui in the world): the defaults must be in before it reads them.
 E.RegisterDefaults = function(_, k, d) E.Util.MergeDefaults(E.db.profile, { [k] = d }) end
 E.db.profile.windows = { comm = { typing = 80 } }
+local movers = {}
+E.RegisterMover = function(_, k, _, _, d) movers[k] = d end
 dofile("EldanUI_Windows/Windows.lua")
 dofile("EldanUI_Windows/LevelUp.lua")
 local LU = EldanUI_Windows.parts[1]
@@ -46,7 +48,6 @@ assert(E.db.profile.windows.levelup.time == 15 and E.db.profile.windows.comm.typ
 local mouse = false
 local function Hook(w)
 	w.GetAnchorOffsets = function() return -220, 150, 220, 250 end
-	w.SetAnchorOffsets = function(self, l, t, r, b) self.height = b - t end
 	w.ContainsMouse = function() return mouse end
 	w.IsVisible = function(self) return self.shown end
 	local function Rec(x)
@@ -55,6 +56,7 @@ local function Hook(w)
 		x.SetText = function(self, s) self.text = s end
 		x.SetSprite = function(self, s) self.sprite = s end
 		x.SetOpacity = function() end
+		x.SetAnchorOffsets = function(self, l, t, r, b) self.top, self.height = t, b - t end
 		x.SetProgress = function(self, f) self.progress = f end
 		for _, k in ipairs(x.kids or {}) do Rec(k) end
 	end
@@ -82,6 +84,12 @@ assert(G.Find(F("Row1"), "Icon").sprite == "ClientSprites:AmpIcon" and G.Find(F(
 assert(G.Find(F("Row3"), "Icon").sprite == "Icon3", "a new ability's unlock takes the ability's own icon")
 assert(G.Find(F("Row1"), "Header").text == "AMP point" and G.Find(F("Row2"), "Header").text == "Costume slot 2", "an unlock with no header shows its description")
 assert(timers.OnTick and F("Timer").shown and F("Timer").progress == 1, "the timer runs")
+-- The lines stack: points at 56, gains under them, the abilities, four rows; the window fits them (342 px).
+assert(F("Points").top == 56 and F("Stats").top == 76 and F("AbilLabel").top == 100 and F("Abil1").top == 118 and F("Row1").top == 162, "the lines stack")
+assert(LU.wnd.height == 342, "the window fits its rows: " .. tostring(LU.wnd.height))
+-- Move mode's handle and putting it back use the drawn size, not the 100 px of the first build.
+local d = movers.levelup()
+assert(d[8] - d[6] == 342, "the mover is the window's height: " .. (d[8] - d[6]))
 
 -- A click on an unlock does what the stock one did.
 LU:Open(1)
@@ -117,6 +125,7 @@ assert(LU.wnd.shown and F("Sub").text == "Unlocked at level 10" and not timers.O
 LU:Page(1)
 assert(F("Title").text == "Level 11" and G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level." and not F("Row2").shown, "an empty level")
 assert(F("Points").shown == false and F("Stats").shown == false and F("AbilLabel").shown == false, "empty lines hidden")
+assert(F("Row1").top == 60 and LU.wnd.height == 138, "an empty level: one row at 60, a 138 px window: " .. tostring(LU.wnd.height))
 LU:Show({ kind = "level", level = 10, browse = true })
 -- A new look or profile rebuilds the window: an open one stays open, with what it showed.
 LU:Build()

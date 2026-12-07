@@ -98,7 +98,9 @@ end
 
 -- Build --------------------------------------------------------------------------------------------------------------
 
-local function Default() return { 0.5, 0, 0.5, 0, -WIN_W / 2, 150, WIN_W / 2, 150 + Y_ABILS } end
+-- The mover's place and size: the window's height as last drawn, so move mode's handle covers it and putting it
+-- back (move mode's Done, a profile change) keeps its size.
+local function Default() return { 0.5, 0, 0.5, 0, -WIN_W / 2, 150, WIN_W / 2, 150 + (LU.height or Y_ABILS) } end
 
 function LU:Build()
 	-- A new look or profile rebuilds it: an open window stays open.
@@ -229,8 +231,9 @@ function LU:Draw()
 	end
 	G.Find(wnd, "Prev"):Show(v.level > 2, true)
 	G.Find(wnd, "Next"):Show(v.level < (GameLib.GetLevelCap and GameLib.GetLevelCap() or 50), true)
+	LU.height = y + 44 -- the buttons and the timer under the rows
 	local l, t, r = wnd:GetAnchorOffsets()
-	wnd:SetAnchorOffsets(l, t, r, t + y + 44) -- the buttons and the timer under the rows
+	wnd:SetAnchorOffsets(l, t, r, t + LU.height)
 end
 
 function LU:Hide()
