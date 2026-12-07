@@ -17,7 +17,7 @@ local STRINGS = {
 	LvlTime = "Seconds on screen (0: until closed)", LvlMover = "Level up",
 	LvlTitle = "Level %d", LvlPathTitle = "Path level %d", LvlReached = "You reached level %d!",
 	LvlBrowse = "Unlocked at level %d", LvlNothing = "Nothing new unlocks at this level.",
-	LvlAbilities = "New abilities", LvlPoints = "Tier points: %d", LvlAmp = "AMP points: %d", LvlAttr = "Attribute points: %d",
+	LvlAbilities = "New abilities", LvlPoints = "+%d tier points", LvlAmp = "%d AMP power to spend", LvlAttr = "Attribute points: %d",
 	LvlHealth = "Max health +%d", LvlAssault = "Assault power +%d", LvlSupport = "Support power +%d",
 	LvlBuilder = "Action Set Builder", LvlClose = "Close", LvlMenu = "Level unlocks", LvlUnseen = "Unlocks you have not seen yet",
 }
@@ -29,23 +29,38 @@ local function Cfg() return E.db.profile.windows.levelup end
 
 -- Data ---------------------------------------------------------------------------------------------------------------
 
--- The level's unlocks, read whatever the client names their fields (only nLevel and strDescription are seen in use).
--- ponytail: field names guessed past those two; /eui levelup dump shows the real ones at the client check.
+-- The level's unlocks. Each (seen in the client): nId (a GameLib.LevelUpUnlock value), nType (a LevelUpUnlockType),
+-- nLevel, nSystem, strHeader ("New Dungeon!"), strDescription ("Stormtalon's Lair"), strIcon (no sprite set in the
+-- name), bViewed, nExtraData.
 function LU.Unlocks(nLevel, eSystem)
 	local ok, list = pcall(GameLib.GetUnlocksForLevel, nLevel, eSystem)
 	return LU.Map(ok and list)
 end
 
+-- The event a click fires, as the stock window did (other addons open the builder, the map... on it):
+-- LevelUpUnlock_<the unlock's name, less "Builder_">; four kinds go by their type (a class ability, an attribute, a
+-- path item or title) and Contracts is PvE_Contracts. These are the LevelUpUnlock_* events the client knows.
+local BY_TYPE = { Class_Ability = true, Class_Attribute = true, Path_Item = true, Path_Title = true }
+local RENAME = { Contracts = "PvE_Contracts" }
+local function Event(u)
+	for name, val in pairs(GameLib.LevelUpUnlockType or {}) do
+		if val == u.nType and BY_TYPE[name] then return "LevelUpUnlock_" .. name end
+	end
+	for name, val in pairs(GameLib.LevelUpUnlock or {}) do
+		if val == u.nId then return "LevelUpUnlock_" .. (RENAME[name] or (name:gsub("^Builder_", ""))) end
+	end
+end
+
 function LU.Map(list)
 	local out = {}
 	for _, u in ipairs(list or {}) do
-		local action = type(u.tAction) == "table" and u.tAction or {}
+		local icon = u.strIcon or ""
 		out[#out + 1] = {
-			header = u.strHeader or u.strTitle or u.strName or u.strDescription or "",
-			desc = (u.strHeader or u.strTitle or u.strName) and u.strDescription or "",
-			icon = u.strIcon or u.strSprite or "",
-			event = action.strEvent or u.strEvent,
-			id = u.nId or u.idUnlock or u.id,
+			header = u.strHeader or u.strDescription or "",
+			desc = u.strHeader and u.strDescription or "",
+			icon = (icon == "" or icon:find(":")) and icon or "ClientSprites:" .. icon,
+			event = Event(u),
+			id = u.nId,
 		}
 	end
 	return out
@@ -159,6 +174,11 @@ function LU:Draw()
 	local path = v.kind == "path"
 	v.unlocks = v.list or LU.Unlocks(v.level, v.system)
 	v.abilities = LU.Abilities(v.level, path and Spell.CodeEnumSpellTag.Path or nil)
+	-- A new class ability's unlock names a sprite the client may not have (seen: Icon_SkillEngineer_Energy_Trail):
+	-- the ability's own icon instead.
+	local icons = {}
+	for _, a in ipairs(v.abilities) do if a.name then icons[a.name] = a.spell:GetIcon() end end
+	for _, u in ipairs(v.unlocks) do u.icon = icons[u.desc] or u.icon end
 	G.Find(wnd, "Title"):SetText(string.format(path and L.LvlPathTitle or L.LvlTitle, v.level))
 	G.Find(wnd, "Sub"):SetText(v.sub or string.format(L.LvlBrowse, v.level))
 	local pts = {}
@@ -240,12 +260,17 @@ function LU:OpenBuilder() Event_FireGenericEvent("ToggleAbilitiesWindow") end
 
 -- Events -------------------------------------------------------------------------------------------------------------
 
--- The new stats come with the level or just after it: read them a second later.
+-- The stats came before the level (seen in the client: max health already up at PlayerLevelChange), so the gains are
+-- against a reading kept from before: at load, after a change of gear and after each level. A second after the
+-- level the new ones are surely in. ponytail: a buff changing max health between readings shows in the gains.
+function LU:Keep() self.stats = Stats() end
+LU.OnPlayerEquippedItemChanged = LU.Keep
+
 function LU:OnPlayerLevelChange(nLevel, nAttributePoints, nAbilityPoints)
 	if not Cfg().enabled then return end
 	local amp = AbilityBook.GetAvailablePower and AbilityBook.GetAvailablePower() or 0
 	self.pending = { kind = "level", level = nLevel, sub = string.format(L.LvlReached, nLevel), tier = nAbilityPoints,
-		attr = nAttributePoints, amp = amp, before = Stats() }
+		attr = nAttributePoints, amp = amp, before = self.stats or Stats() }
 	self.timerLevel = ApolloTimer.Create(1, false, "OnLevelReady", self)
 end
 
@@ -253,7 +278,8 @@ function LU:OnLevelReady()
 	local v = self.pending
 	if not v then return end
 	self.pending = nil
-	v.gains = LU.Gains(v.before, Stats())
+	self.stats = Stats()
+	v.gains = LU.Gains(v.before, self.stats)
 	self:Show(v)
 end
 
@@ -272,7 +298,7 @@ function LU:Remind()
 	self:Show({ kind = "level", level = GameLib.GetPlayerLevel() or 1, sub = L.LvlUnseen, list = list })
 	for _, u in ipairs(list) do if u.id then GameLib.MarkLevelUpUnlockViewed(u.id, true) end end
 end
-LU.OnCharacterCreated = LU.Remind
+function LU:OnCharacterCreated() self:Keep() self:Remind() end
 
 -- Our entry in the Menu: the browser.
 function LU:OnInterfaceMenuListHasLoaded()
@@ -296,21 +322,13 @@ function LU:Slash(strRest)
 		local before = s and { hp = s.hp - 812, ap = s.ap - 24, sp = s.sp - 24 }
 		return self:Show({ kind = "level", level = n, sub = string.format(L.LvlReached, n), tier = 1, amp = 1, gains = LU.Gains(before, s) })
 	elseif strRest == "dump" then
-		for lvl = GameLib.GetPlayerLevel() or 2, 2, -1 do
-			local ok, list = pcall(GameLib.GetUnlocksForLevel, lvl, GameLib.LevelUpUnlockSystem.Level)
-			local u = ok and list and list[1]
-			if u then
-				local keys = {}
-				for k, val in pairs(u) do
-					local sub = {}
-					if type(val) == "table" then for kk, vv in pairs(val) do sub[#sub + 1] = tostring(kk) .. ":" .. tostring(vv) end end
-					keys[#keys + 1] = tostring(k) .. "=" .. (type(val) == "table" and "{" .. table.concat(sub, ",") .. "}" or tostring(val))
-				end
-				table.sort(keys)
-				return E:Print(string.format("Level %d unlock: %s", lvl, table.concat(keys, " ")))
-			end
+		-- Every unlock of the level shown (else yours), its fields as the client gives them.
+		local n = self.view and self.view.level or GameLib.GetPlayerLevel() or 2
+		local ok, list = pcall(GameLib.GetUnlocksForLevel, n, GameLib.LevelUpUnlockSystem.Level)
+		for _, u in ipairs(ok and list or {}) do
+			E:Print(string.format("%d: %s | %s | %s | type %s id %s", n, tostring(u.strHeader), tostring(u.strDescription), tostring(u.strIcon), tostring(u.nType), tostring(u.nId)))
 		end
-		return E:Print("No unlocks found.")
+		return
 	end
 	self:OnToggleLevelUpUnlockWindow()
 end
@@ -332,9 +350,10 @@ function LU:OnLoad(e)
 	E:On("ProfileChanged", function() self:Build() end)
 	E.slash.levelup = function(s) self:Slash(s) end
 	for _, ev in ipairs({ "PlayerLevelChange", "PathLevelUp", "ToggleLevelUpUnlockWindow", "ToggleLevelUpUnlocks", "EldanLevelUp_Toggle",
-		"CharacterCreated", "InterfaceMenuListHasLoaded" }) do
+		"CharacterCreated", "InterfaceMenuListHasLoaded", "PlayerEquippedItemChanged" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
 	self:OnInterfaceMenuListHasLoaded()
+	self:Keep()
 	self:Remind()
 end

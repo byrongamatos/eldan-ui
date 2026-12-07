@@ -17,12 +17,15 @@ GameLib.GetLevelCap = function() return 50 end
 GameLib.MarkLevelUpUnlockViewed = function(id) viewed[#viewed + 1] = id end
 GameLib.GetUnlocksForLevel = function(n, sys)
 	if sys == 1 and n == 10 then
-		return { { nLevel = 10, strHeader = "AMP point", strDescription = "Spend it in the builder", strIcon = "AmpIcon", tAction = { strEvent = "LevelUpUnlock_AMPPoint" }, nId = 5 },
-			{ nLevel = 10, strDescription = "Costume slot 2" } }
+		return { { nLevel = 10, strHeader = "AMP point", strDescription = "Spend it in the builder", strIcon = "AmpIcon", nId = 5, nType = 2 },
+			{ nLevel = 10, strDescription = "Costume slot 2" }, { strHeader = "New Class Ability!", strDescription = "New one", strIcon = "Missing", nId = 1, nType = 3 },
+			{ strHeader = "Contracts", nId = 7, nType = 2, strIcon = "IconSprites:X" } }
 	end
 	if sys == 2 and n == 3 then return { { strHeader = "Scanbot", strDescription = "New look" } } end
 	return {}
 end
+GameLib.LevelUpUnlock = { Builder_AMPPoint = 5, WorldMapDungeon_Stormtalon = 1, Contracts = 7 }
+GameLib.LevelUpUnlockType = { Class_Feature = 2, Class_Ability = 3 }
 Spell = { CodeEnumSpellTag = { Path = 7 } }
 AbilityBook = { GetAvailablePower = function() return 2 end, GetAbilitiesList = function(tag)
 	if tag == 7 then return { { strName = "Summon", tTiers = { { nLevelReq = 1, splObject = Sp(1) }, { nLevelReq = 3, splObject = Sp(2) } } } } end
@@ -57,16 +60,20 @@ end
 Hook()
 local function F(name) return G.Find(LU.wnd, name) end
 
--- A level: after a second, with the stats that came with it.
+-- A level: after a second, with the stats that came just before it (as in the client), against the reading kept.
+hp = 900
+LU:OnPlayerEquippedItemChanged()
+hp = 1000
 LU:OnPlayerLevelChange(10, 0, 1)
 assert(timers.OnLevelReady == 1 and not LU.wnd.shown, "drawn a second later")
-hp = 1100
 LU:OnLevelReady()
 assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Sub").text == "You reached level 10!", "level and title")
-assert(F("Points").text == "Tier points: 1   AMP points: 2", "points: " .. F("Points").text)
+assert(F("Points").text == "+1 tier points   2 AMP power to spend", "points: " .. F("Points").text)
 assert(F("Stats").text == "Max health +100", "stat gains: " .. F("Stats").text)
 assert(F("Abil1").shown and F("Abil1").sprite == "Icon3" and not F("Abil2").shown, "a new ability only (not another's later tier)")
-assert(F("Row1").shown and F("Row2").shown and not F("Row3").shown, "two unlocks")
+assert(F("Row4").shown and not F("Row5").shown, "four unlocks")
+assert(G.Find(F("Row1"), "Icon").sprite == "ClientSprites:AmpIcon" and G.Find(F("Row4"), "Icon").sprite == "IconSprites:X", "icons get their sprite set")
+assert(G.Find(F("Row3"), "Icon").sprite == "Icon3", "a new ability's unlock takes the ability's own icon")
 assert(G.Find(F("Row1"), "Header").text == "AMP point" and G.Find(F("Row2"), "Header").text == "Costume slot 2", "an unlock with no header shows its description")
 assert(timers.OnTick and F("Timer").shown and F("Timer").progress == 1, "the timer runs")
 
@@ -75,6 +82,10 @@ LU:Open(1)
 assert(fired[#fired] == "LevelUpUnlock_AMPPoint" and viewed[1] == 5, "fires the unlock's event and marks it seen")
 LU:Open(2)
 assert(#viewed == 1, "no id, nothing to mark")
+LU:Open(3)
+assert(fired[#fired] == "LevelUpUnlock_Class_Ability", "a class ability goes by its type (its id is not an unlock's)")
+LU:Open(4)
+assert(fired[#fired] == "LevelUpUnlock_PvE_Contracts", "Contracts")
 LU:OpenBuilder()
 assert(fired[#fired] == "ToggleAbilitiesWindow", "the Action Set Builder button")
 
@@ -115,7 +126,7 @@ assert(not LU.wnd.shown, "path levels off")
 E.slash.levelup("test")
 assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Stats").text:find("Max health %+812"), "the preview")
 E.slash.levelup("dump")
-assert(printed[#printed]:find("strHeader=AMP point", 1, true) and printed[#printed]:find("tAction={strEvent:LevelUpUnlock_AMPPoint}", 1, true), "dump: " .. printed[#printed])
+assert(#printed >= 4 and printed[#printed - 3]:find("AMP point | Spend it in the builder | AmpIcon | type 2 id 5", 1, true), "dump: " .. tostring(printed[#printed - 3]))
 
 -- The Menu entry opens the browser.
 assert(fired[1] == "InterfaceMenuList_NewAddOn", "listed in the Menu at load")
