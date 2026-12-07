@@ -67,7 +67,7 @@ if not E.ApplyMover then dofile("EldanUI/Movers.lua") end
 local realRegister = E.RegisterMover
 E.db.profile.movers = E.db.profile.movers or {}
 local movers = {}
-E.RegisterMover = function(self, k, w, l, d) movers[k] = d return realRegister(self, k, w, l, d) end
+E.RegisterMover = function(self, k, w, l, d, f) movers[k] = d return realRegister(self, k, w, l, d, f) end
 local display = { nWidth = 1920, nHeight = 1080 }
 local getDisplaySize = Apollo.GetDisplaySize
 Apollo.GetDisplaySize = function() return display end
@@ -375,6 +375,35 @@ assert(o[3] == 960 and o[1] == 60, "widened at the screen's right: right edge on
 S:ShowTab("Friends")
 o = S.wnd.offsets
 assert(o[1] == 500 and o[3] == 960, "back on Friends: where the player put it")
+-- Move mode there with the Guild tab open: the handle is on the window (1020..1920), not at the saved place
+-- (1460..2360); a drag that leaves it off the right edge puts both back on the screen.
+S:ShowTab("Guild")
+local hspec, gCreate = nil, G.Create
+G.Create = function(spec) hspec = spec
+	local h = { offsets = {}, GetAnchorPoints = function() return 0.5, 0.5, 0.5, 0.5 end }
+	h.GetAnchorOffsets = function(self) return unpack(self.offsets) end
+	h.SetAnchorOffsets = function(self, l, t, r, b) self.offsets = { l, t, r, b } end
+	return h
+end
+E:BuildHandle("social", E:Theme())
+G.Create = gCreate
+assert(hspec.anchor[5] == 60 and hspec.anchor[7] == 960, "Move mode while shifted: the handle over the window (" .. hspec.anchor[5] .. ", " .. hspec.anchor[7] .. ")")
+local h = E.movers.social.handle
+h.offsets = { 480, -260, 1380, 260 } -- dragged: its left edge at 1440, 420 px off the right
+hspec.on.WindowMove(h, h)
+o = S.wnd.offsets
+assert(o[1] == 60 and o[3] == 960, "dragged off the edge: the window on the screen (" .. o[1] .. ", " .. o[3] .. ")")
+assert(h.offsets[1] == 60 and h.offsets[3] == 960, "dragged off the edge: the handle follows the window (" .. h.offsets[1] .. ")")
+E.movers.social.handle = nil
+-- The resolution drops from 1920 to 1280 while wide: the window moves to fit the new screen.
+E.db.profile.movers.social = { 0.5, 0.5, 0.5, 0.5, 500, -260, 960, 260 }
+S:ShowTab("Guild")
+display = { nWidth = 1280, nHeight = 720 }
+S[registered.ResolutionChanged](S, 1280, 720)
+o = S.wnd.offsets
+assert(o[3] == 640 and o[1] == -260, "1920 to 1280: right edge on the new screen's (" .. o[1] .. ", " .. o[3] .. ")")
+display = { nWidth = 1920, nHeight = 1080 }
+S:ShowTab("Friends")
 display = { nWidth = 800, nHeight = 600 } -- a screen narrower than the frame: no further than its left edge
 S:ShowTab("Guild")
 assert(S.wnd.offsets[1] == -400, "never past the screen's left edge (" .. S.wnd.offsets[1] .. ")")

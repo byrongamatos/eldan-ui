@@ -14,9 +14,11 @@ E.movers = {}
 E.moverOrder = {}
 local GRID = 16
 
-function E:RegisterMover(key, wnd, label, anchor)
+-- fit (optional): takes the place worked out and returns where the frame goes (a frame kept on the screen); the frame,
+-- its handle and a drag all go through it.
+function E:RegisterMover(key, wnd, label, anchor, fit)
 	if not self.movers[key] then table.insert(self.moverOrder, key) end
-	self.movers[key] = { wnd = wnd, label = label, default = anchor }
+	self.movers[key] = { wnd = wnd, label = label, default = anchor, fit = fit }
 	self:ApplyMover(key)
 end
 
@@ -32,13 +34,12 @@ function E:MoverAnchor(key)
 	local m = self.movers[key]
 	local d = m.default
 	if type(d) == "function" then d = d() end
-	local a = self.db.profile.movers[key]
-	if not a then return d end
+	local a = self.db.profile.movers[key] or d
 	-- A saved place keeps its top left; the size is the frame's current one (resized in the settings).
-	if d and a[1] == a[3] and a[2] == a[4] then
-		return { a[1], a[2], a[3], a[4], a[5], a[6], a[5] + d[7] - d[5], a[6] + d[8] - d[6] }
+	if a ~= d and d and a[1] == a[3] and a[2] == a[4] then
+		a = { a[1], a[2], a[3], a[4], a[5], a[6], a[5] + d[7] - d[5], a[6] + d[8] - d[6] }
 	end
-	return a
+	return m.fit and a and m.fit(a) or a
 end
 
 function E:ApplyMover(key)
@@ -120,6 +121,9 @@ function E:BuildHandle(key, theme)
 			local p1, p2, p3, p4 = wnd:GetAnchorPoints()
 			self.db.profile.movers[key] = { p1, p2, p3, p4, nl, nt, nr, nb }
 			self:ApplyMover(key)
+			-- The handle follows the frame where a fit moved it.
+			local f = self:MoverAnchor(key)
+			if f[5] ~= nl or f[6] ~= nt then wnd:SetAnchorOffsets(f[5], f[6], f[7], f[8]) end
 		end,
 		MouseButtonUp = function(wnd, wndControl, eButton)
 			if wnd == wndControl and eButton == GameLib.CodeEnumInputMouse.Right then

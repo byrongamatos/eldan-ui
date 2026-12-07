@@ -38,7 +38,7 @@ local STRINGS = {
 
 local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
 -- The stock Guild, Circle, Neighbors and Community panes are laid out for a wider frame (about 880 px inside): the
--- window widens to this while one shows (Default, OnScreen), and goes back to WIDTH on our own tabs.
+-- window widens to this while one shows (Default; OnScreen keeps it on screen), and goes back to WIDTH on our own tabs.
 -- ponytail: one width for every stock pane, measured from a frame that hosts them; read each pane's own size if one
 -- ever needs more.
 local WIDE = 900
@@ -210,15 +210,14 @@ local function Default()
 	return { 0.5, 0.5, 0.5, 0.5, -WIDTH - 60, -HEIGHT / 2, -WIDTH - 60 + w, HEIGHT / 2 }
 end
 
--- Widened, the window may run off the right of the screen: it moves left until it fits (no further than the left
--- edge). Not saved: back to our own tabs, the mover puts it where the player left it.
-function S:OnScreen()
-	local wnd = self.wnd
-	local l, t, r, b = wnd:GetAnchorOffsets()
-	local pl, _, pr = wnd:GetAnchorPoints()
+-- Every place of the window goes through this (the mover's fit: the frame, Move mode's handle, a drag, the widen, a
+-- resolution change). Widened, it may run off the right of the screen: it moves left until it fits, no further than
+-- the left edge. Not saved: back to our own tabs, it is where the player left it.
+local function OnScreen(a)
 	local nW = Apollo.GetDisplaySize().nWidth
-	local over = math.min(r + pr * nW - nW, l + pl * nW)
-	if over > 0 then wnd:SetAnchorOffsets(l - over, t, r - over, b) end
+	local over = math.min(a[7] + a[3] * nW - nW, a[5] + a[1] * nW)
+	if over <= 0 then return a end
+	return { a[1], a[2], a[3], a[4], a[5] - over, a[6], a[7] - over, a[8] }
 end
 
 local function Field(name, anchor, label, theme, text, fn)
@@ -281,7 +280,7 @@ function S:Build()
 	spec.on = { WindowClosed = function(wnd, wndControl) if wnd == wndControl then self:OnClosed() end end }
 	self.wnd = G.Create(spec, nil)
 	G.Find(G.Find(self.wnd, "Entry"), "Edit"):SetTooltip(L.SocEntry)
-	E:RegisterMover("social", self.wnd, L.SocMover, Default)
+	E:RegisterMover("social", self.wnd, L.SocMover, Default, OnScreen)
 	self.wnd:Show(false, true)
 	if open then self:Open(self.tab) end
 end
@@ -412,7 +411,6 @@ function S:Fill()
 	end
 	self.wide = key ~= nil
 	E:ApplyMover("social")
-	if self.wide then self:OnScreen() end
 	for k in pairs(HOSTED) do G.Find(wnd, "Pane" .. k):Show(k == key, true) end
 	G.Find(wnd, "List"):Show(not key, true)
 	G.Find(wnd, "Footer"):Show(not key and self.tab ~= "Who", true)
@@ -628,4 +626,7 @@ function S:OnLoad(e)
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
 	self:OnInterfaceMenuListHasLoaded()
+	Apollo.RegisterEventHandler("ResolutionChanged", "OnResolutionChanged", self)
 end
+
+function S:OnResolutionChanged() E:ApplyMover("social") end
