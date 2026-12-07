@@ -90,7 +90,8 @@ end
 
 -- The level cap: the path's for path levels.
 function LU.Cap(path)
-	local f = path and PlayerPathLib and PlayerPathLib.GetPathLevelCap or GameLib.GetLevelCap
+	local f = GameLib.GetLevelCap
+	if path then f = PlayerPathLib and PlayerPathLib.GetPathLevelCap end
 	local ok, n = pcall(f)
 	return ok and tonumber(n) or (path and 30 or 50)
 end
@@ -314,13 +315,15 @@ function LU:OnPathLevelUp(nLevel, strMessage)
 end
 
 -- Once at login: the unlocks not seen yet, if any; shown here, they count as seen (the stock reminder's job).
--- No player yet (a /reloadui can load before it, and no CharacterCreated follows): again a second later.
+-- No player yet (a /reloadui can load before it, and no CharacterCreated follows): again a second later, and then the
+-- stats reading the next level's gains need, which load could not take either.
 function LU:Remind()
 	if self.reminded then return end
 	if not GameLib.GetPlayerUnit() then
 		self.timerRemind = ApolloTimer.Create(1, false, "Remind", self)
 		return
 	end
+	self.stats = self.stats or Stats()
 	self.reminded = true
 	local ok, raw = pcall(GameLib.GetPendingLevelUpUnlocks)
 	local list = LU.Map(ok and raw)

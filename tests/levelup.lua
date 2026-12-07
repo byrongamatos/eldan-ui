@@ -37,6 +37,7 @@ end }
 E.Print = function(_, s) printed[#printed + 1] = s end
 -- Loaded as the client does, through Windows.lua, with a profile saved before the level-up window existed (no
 -- windows.levelup) and a player unit at load (a /reloadui in the world): the defaults must be in before it reads them.
+local registerDefaults, registerMover = E.RegisterDefaults, E.RegisterMover
 E.RegisterDefaults = function(_, k, d) E.Util.MergeDefaults(E.db.profile, { [k] = d }) end
 E.db.profile.windows = { comm = { typing = 80 } }
 local movers = {}
@@ -159,6 +160,11 @@ LU:Show({ kind = "path", level = 29, browse = true })
 assert(F("Next").shown, "> under the path cap")
 LU:Page(1)
 assert(F("Title").text == "Path level 30" and not F("Next").shown, "no > at path level 30")
+-- No GetPathLevelCap (an API older than the list): 30, not the character's 50.
+local getCap = PlayerPathLib.GetPathLevelCap
+PlayerPathLib.GetPathLevelCap = nil
+assert(LU.Cap(true) == 30 and LU.Cap(false) == 50, "the path cap's fallback: " .. LU.Cap(true))
+PlayerPathLib.GetPathLevelCap = getCap
 LU:Hide()
 LU:OnPathLevelUp(3, "You are now a Scanner")
 assert(F("Title").text == "Path level 3" and F("Sub").text == "You are now a Scanner" and F("Abil1").sprite == "Icon2", "path level")
@@ -210,13 +216,20 @@ LU:Remind()
 assert(F("Row8").shown and #viewed == 8 and viewed[8] == 108, "only what it showed is marked seen: " .. #viewed)
 LU:Hide()
 -- No player unit yet (a /reloadui loading before it, with no CharacterCreated after): it tries again a second later.
+-- Load could not read the stats either: the retry takes them, so the next level (max health 1000 to 1100) has gains.
 GameLib.GetPlayerUnit = function() return nil end
-LU.reminded, timers.Remind = nil, nil
+LU.reminded, timers.Remind, LU.stats = nil, nil, nil
 LU:Remind()
 assert(timers.Remind == 1 and not LU.reminded and not LU.wnd.shown, "no unit: again later")
 GameLib.GetPlayerUnit = function() return unit end
+hp = 1000
 LU:Remind()
 assert(LU.wnd.shown and G.Find(F("Row1"), "Header").text == "Unlock 1", "the reminder once the unit is there")
+LU:Hide()
+hp = 1100
+LU:OnPlayerLevelChange(11, 0, 1)
+LU:OnLevelReady()
+assert(F("Stats").text == "Max health +100", "gains after a reload with no unit at load: " .. F("Stats").text)
 LU:Hide()
 LU:Page(1)
 assert(G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level.", "paging leaves the reminder's list")
@@ -247,5 +260,5 @@ local fill = G.Find(LU.wnd, "Fill").kids
 assert(fill[#fill].name == "Burst", "the spark is the last child: " .. tostring(fill[#fill].name))
 assert(F("Timer").node.BarColor == "ffffffff" and E:Theme().accent == "ffb044ff", "the timer is not the frame's colour: " .. tostring(F("Timer").node.BarColor))
 E.db.profile.general.skin = nil
-G.Create = create
+G.Create, E.RegisterDefaults, E.RegisterMover = create, registerDefaults, registerMover
 print("level-up tests passed")
