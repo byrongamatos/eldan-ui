@@ -101,6 +101,8 @@ end
 local function Default() return { 0.5, 0, 0.5, 0, -WIN_W / 2, 150, WIN_W / 2, 150 + Y_ABILS } end
 
 function LU:Build()
+	-- A new look or profile rebuilds it: an open window stays open.
+	local open = self.wnd and self.wnd:IsValid() and self.wnd:IsVisible()
 	if self.wnd and self.wnd:IsValid() then self.wnd:Destroy() end
 	local theme = E:Theme()
 	local skin = theme.skin
@@ -142,11 +144,12 @@ function LU:Build()
 	kids[#kids + 1] = G.Button("Builder", { 0, 1, 0, 1, PAD, -36, PAD + 160, -12 }, L.LvlBuilder, theme, function() self:OpenBuilder() end)
 	kids[#kids + 1] = G.Button("Done", { 1, 1, 1, 1, -PAD - 90, -36, -PAD, -12 }, L.LvlClose, theme, function() self:Hide() end)
 	kids[#kids + 1] = G.Bar("Timer", { 0, 1, 1, 1, PAD, -8, -PAD, -4 }, theme.accent, nil, theme)
-	self.wnd = G.Create(G.Window("EldanLevelUp", Default(), theme, kids, nil, { header = HEAD }), nil)
+	self.wnd = G.Create(G.Window("EldanLevelUp", Default(), theme, kids, { Escapable = true }, { header = HEAD }), nil)
 	E:RegisterMover("levelup", self.wnd, L.LvlMover, Default)
 	G.Find(self.wnd, "Timer"):SetMax(1)
 	self.wnd:Show(false, true)
 	if self.view then self:Draw() end
+	if open then self.wnd:Show(true, true) end
 end
 
 -- Show ----------------------------------------------------------------------------------------------------------------
@@ -236,6 +239,7 @@ function LU:Hide()
 end
 
 function LU:OnTick()
+	if not self.wnd:IsVisible() then return self:Hide() end -- closed with Escape
 	if self.wnd:ContainsMouse() then self.left = self.total else self.left = self.left - 0.1 end
 	G.SetProgress(G.Find(self.wnd, "Timer"), math.max(0, self.left / self.total))
 	if self.left <= 0 then self:Hide() end

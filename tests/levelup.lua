@@ -44,8 +44,7 @@ EldanUI_Windows:OnLoad()
 assert(E.db.profile.windows.levelup.time == 15 and E.db.profile.windows.comm.typing == 80, "an old profile gets the level-up defaults")
 
 local mouse = false
-local function Hook()
-	local w = LU.wnd
+local function Hook(w)
 	w.GetAnchorOffsets = function() return -220, 150, 220, 250 end
 	w.SetAnchorOffsets = function(self, l, t, r, b) self.height = b - t end
 	w.ContainsMouse = function() return mouse end
@@ -61,7 +60,10 @@ local function Hook()
 	end
 	Rec(w)
 end
-Hook()
+Hook(LU.wnd)
+-- Every rebuild (a new look or profile) gets the same recording window.
+local create = G.Create
+G.Create = function(...) local w = create(...) if w.name == "EldanLevelUp" then Hook(w) end return w end
 local function F(name) return G.Find(LU.wnd, name) end
 
 -- A level: after a second, with the stats that came just before it (as in the client), against the reading kept.
@@ -93,6 +95,14 @@ assert(fired[#fired] == "LevelUpUnlock_PvE_Contracts", "Contracts")
 LU:OpenBuilder()
 assert(fired[#fired] == "ToggleAbilitiesWindow", "the Action Set Builder button")
 
+-- Escape: the window is Escapable; the client closes it, and the timer stops on the next tick.
+assert(LU.wnd.node.Escapable == "1", "Escape closes it")
+LU.wnd.shown = false
+LU:OnTick()
+assert(not timers.OnTick, "closed with Escape, the timer stops")
+LU:OnPlayerLevelChange(10, 0, 1)
+LU:OnLevelReady()
+
 -- The timer: held under the mouse, hides at the end.
 mouse = true
 for _ = 1, 200 do LU:OnTick() end
@@ -107,6 +117,10 @@ assert(LU.wnd.shown and F("Sub").text == "Unlocked at level 10" and not timers.O
 LU:Page(1)
 assert(F("Title").text == "Level 11" and G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level." and not F("Row2").shown, "an empty level")
 assert(F("Points").shown == false and F("Stats").shown == false and F("AbilLabel").shown == false, "empty lines hidden")
+LU:Show({ kind = "level", level = 10, browse = true })
+-- A new look or profile rebuilds the window: an open one stays open, with what it showed.
+LU:Build()
+assert(LU.wnd.shown and F("Title").text == "Level 10", "a rebuild keeps it open")
 LU:OnToggleLevelUpUnlockWindow()
 assert(not LU.wnd.shown, "toggles shut")
 
@@ -164,4 +178,5 @@ E.db.profile.general.skin.anim = true
 LU:Build()
 assert(G.Find(LU.wnd, "Burst").node.Sprite == "EldanLook_crystal_spark", "the spark, animated")
 E.db.profile.general.skin = nil
+G.Create = create
 print("level-up tests passed")
