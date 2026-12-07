@@ -175,7 +175,9 @@ Signal(no, "MouseButtonUp", no, no, 0)
 assert(not Called("AccountRemove"), "Cancel removes nothing")
 S:OnEventGeneric_ConfirmRemoveAccountFriend(22)
 local yes = G.Find(S.wndConfirm, "Yes")
+timers = {}
 Signal(yes, "MouseButtonUp", yes, yes, 0)
+assert(#timers == 1 and timers[1].fn == "Fill", "Remove: the list drawn again a moment later")
 assert(Called("AccountRemove") and Called("AccountRemove")[2] == 22, "Remove removes that account friend")
 -- Offline friends hidden by the setting.
 E.db.profile.windows.social.offline = false
@@ -195,18 +197,26 @@ Signal(Rows()[1], "MouseButtonDown", Rows()[1], Rows()[1], 0, 0, 0, true)
 S:ShowTab("Ignored")
 Signal(Rows()[1], "MouseButtonDown", Rows()[1], Rows()[1], 0, 0, 0, true)
 assert(#fired == nFired, "no whisper from Requests or Ignored")
+-- Every row action draws the list again a moment later (the client's list lags it).
+local function Later(what) assert(#timers == 1 and timers[1].fn == "Fill", what .. ": drawn again a moment later") timers = {} end
+timers = {}
+S.rows[1].buttons[1][2]()
+Later("Remove on Ignored")
 S:ShowTab("Requests")
 S.rows[1].buttons[1][2]()
 local c = Called("RespondToInvite")
 assert(c[2] == 7 and c[3] == FriendshipLib.FriendshipResponse_Accept, "Accept answers Accept")
+Later("Accept")
 S.rows[1].buttons[2][2]()
 assert(calls[#calls - 1][1] == "RespondToInvite" and calls[#calls - 1][3] == FriendshipLib.FriendshipResponse_Mutual, "Add back answers Mutual")
 -- An account request: Accept answers true.
 accInvites = { { nId = 8, strDisplayName = "Dee#4", bIsNew = true } }
 S:ShowTab("Requests")
 assert(Called("AccountInviteMarkSeen")[2] == 8 and #Rows() == 2, "account request seen and listed")
+timers = {}
 S.rows[2].buttons[1][2]()
 assert(Called("AccountInviteRespond")[2] == 8 and Called("AccountInviteRespond")[3] == true, "account Accept")
+Later("the account Accept")
 -- The client's list lags its events: Decline, then FriendshipInviteRemoved while the invite is still listed; a moment
 -- later the list is right and the row goes (a client check: 1 entry at the event, 0 after 0.2 s).
 local fresh = invites
@@ -226,7 +236,7 @@ assert(#Rows() == nRows - 1, "a moment later: drawn again without it (" .. #Rows
 for _, ev in ipairs({ "FriendshipAccountInviteRemoved", "FriendshipRemove", "FriendshipAccountFriendRemoved" }) do
 	timers = {}
 	S[registered[ev]](S)
-	assert(#timers == 1 and timers[1].fn == "Fill" and timers[1].n <= 1, ev .. ": drawn again a moment later")
+	assert(#timers == 1 and timers[1].fn == "Fill" and timers[1].n >= 0.2 and timers[1].n <= 1, ev .. ": drawn again after the 0.2 s lag, within a second")
 end
 invites = fresh
 
@@ -502,7 +512,10 @@ assert(nClick == 1, "a data text with no window: left click as before, right cli
 -- without a binding (a client check: hovering Social showed no key).
 STR.HUDAlert_Unbound = "<Unbound>"
 local keyBinding = GameLib.GetKeyBinding
-GameLib.GetKeyBinding = function(s) return ({ Social = "O", ToggleBags = "B" })[s] or "<Unbound>" end
+GameLib.GetKeyBinding = function(s) -- a binding name it does not know gives a key too: only P.Key's guard stops it
+	if s == nil or s == "" then return "Ctrl+X" end
+	return ({ Social = "O", ToggleBags = "B", Blank = "" })[s] or "<Unbound>"
+end
 Apollo.GetDisplaySize = Apollo.GetDisplaySize or function() return { nWidth = 1920, nHeight = 1080 } end
 P.Build = function() end -- only the Menu here: no panels or bars
 P:OnLoad()
@@ -511,16 +524,19 @@ P:OnNewAddon("Social", { "ToggleSocialWindow", "Social", "icon" })
 P:OnNewAddon("Bags", { "ToggleBags", "ToggleBags", "icon" })
 P:OnNewAddon("Map", { "ToggleMap", "ToggleMap", "icon" })
 P:OnNewAddon("Mail", { "ToggleMail", "", "icon" })
+P:OnNewAddon("Note", { "ToggleNote" })
+P:OnNewAddon("Odd", { "ToggleOdd", "Blank", "icon" })
 local from = { GetAnchorOffsets = function() return 10, 900 end, GetAnchorPoints = function() return 0, 0 end, GetParent = function() return nil end }
 P.popup = nil
 P:ShowMenu(from)
 local tips = {}
-for i = 1, 6 do
+for i = 1, 8 do
 	local row = G.Find(P.popup, "Row" .. i)
 	tips[G.Find(row, "Label").node.Text] = row.node.Tooltip
 end
 assert(tips.Social == "Key: O" and tips.Bags == "Key: B", "a bound entry shows its key: " .. tostring(tips.Social) .. ", " .. tostring(tips.Bags))
-assert(tips.Map == "" and tips.Mail == "", "unbound, or no binding: no key (" .. tostring(tips.Map) .. ", " .. tostring(tips.Mail) .. ")")
+assert(tips.Map == "" and tips.Mail == "" and tips.Note == "" and tips.Odd == "",
+	"unbound, no binding, or an empty key: no key (" .. table.concat({ tostring(tips.Map), tostring(tips.Mail), tostring(tips.Note), tostring(tips.Odd) }, ", ") .. ")")
 P:ClosePopup()
 GameLib.GetKeyBinding = keyBinding
 
