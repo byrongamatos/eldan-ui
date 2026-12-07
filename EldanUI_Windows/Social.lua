@@ -37,6 +37,11 @@ local STRINGS = {
 }
 
 local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
+-- The stock Guild, Circle, Neighbors and Community panes are laid out for a wider frame (about 880 px inside): the
+-- window widens to this while one shows, and goes back to WIDTH on our own tabs.
+-- ponytail: one width for every stock pane, measured from a frame that hosts them; read each pane's own size if one
+-- ever needs more.
+local WIDE = 900
 local TABS = { "Friends", "Account", "Requests", "Ignored", "Who" }
 -- The tabs hosting a stock pane: the suffix of its GenericEvent_Initialize<X> / GenericEvent_Destroy<X> events.
 local HOSTED = { Guild = "Guild", Circle = "Circles", Neighbors = "Neighbors", Community = "Communities" }
@@ -387,6 +392,9 @@ function S:Fill()
 		or (key == "Neighbors" and bHouse)) then
 		self.tab, key = "Friends", nil
 	end
+	local l, t, r, b = wnd:GetAnchorOffsets()
+	local want = key and WIDE or WIDTH
+	if r - l ~= want then wnd:SetAnchorOffsets(l, t, l + want, b) end
 	for k in pairs(HOSTED) do G.Find(wnd, "Pane" .. k):Show(k == key, true) end
 	G.Find(wnd, "List"):Show(not key, true)
 	G.Find(wnd, "Footer"):Show(not key and self.tab ~= "Who", true)

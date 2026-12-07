@@ -70,6 +70,9 @@ E.db.profile.windows.social = { lines = true, sound = true, offline = true, open
 local function Hook(w)
 	w.IsVisible = function(self) return self.shown end
 	w.Close = function(self) self.shown = false end
+	w.offsets = { -520, -260, -60, 260 }
+	w.GetAnchorOffsets = function(self) return unpack(self.offsets) end
+	w.SetAnchorOffsets = function(self, l, t, r, b) self.offsets = { l, t, r, b } end
 	local function Rec(x)
 		x.shown = false
 		x.Show = function(self, b) self.shown = b end
@@ -323,6 +326,14 @@ S:OnGenericEvent_OpenGuildPanel()
 local init = Fired("GenericEvent_InitializeGuild")
 assert(S.tab == "Guild" and init and init[2] == F("PaneGuild") and init[3] == guild, "the Guild tab: the stock pane in ours, with the guild")
 assert(F("PaneGuild").shown and not F("List").shown and not F("Footer").shown and not F("PaneCircle").shown, "only the pane shows")
+-- The stock panes are laid out for about 880 px: the window widens while one shows, from where it stands, and goes
+-- back on our own tabs (Dwight's check: the Guild Info news column and the Roster's Class column were cut off).
+local o = S.wnd.offsets
+assert(o[3] - o[1] == 900 and o[1] == -520, "a stock pane: 900 px wide, the left edge kept (" .. (o[3] - o[1]) .. ")")
+S:ShowTab("Friends")
+o = S.wnd.offsets
+assert(o[3] - o[1] == 460 and o[1] == -520, "our own tab: back to 460 px (" .. (o[3] - o[1]) .. ")")
+S:ShowTab("Guild")
 S:ShowTab("Guild")
 S:Refresh()
 assert(Count("GenericEvent_InitializeGuild") == 1, "built once only")
