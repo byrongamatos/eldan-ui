@@ -39,7 +39,13 @@ function E:MoverAnchor(key)
 	if a ~= d and d and a[1] == a[3] and a[2] == a[4] then
 		a = { a[1], a[2], a[3], a[4], a[5], a[6], a[5] + d[7] - d[5], a[6] + d[8] - d[6] }
 	end
-	return m.fit and a and m.fit(a) or a
+	-- A fit that errors (a profile's place missing numbers, no display size) leaves the place unfitted, never the
+	-- frame unbuilt or Move mode without its later handles.
+	if m.fit and a then
+		local ok, f = pcall(m.fit, a)
+		if ok and f then a = f end
+	end
+	return a
 end
 
 function E:ApplyMover(key)

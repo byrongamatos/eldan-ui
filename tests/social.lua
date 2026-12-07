@@ -66,8 +66,8 @@ local registerMover, applyMover, moverAnchor = E.RegisterMover, E.ApplyMover, E.
 if not E.ApplyMover then dofile("EldanUI/Movers.lua") end
 local realRegister = E.RegisterMover
 E.db.profile.movers = E.db.profile.movers or {}
-local movers = {}
-E.RegisterMover = function(self, k, w, l, d, f) movers[k] = d return realRegister(self, k, w, l, d, f) end
+local movers, brokenFit = {}, nil
+E.RegisterMover = function(self, k, w, l, d, f) movers[k] = d return realRegister(self, k, w, l, d, brokenFit or f) end
 local display = { nWidth = 1920, nHeight = 1080 }
 local getDisplaySize = Apollo.GetDisplaySize
 Apollo.GetDisplaySize = function() return display end
@@ -92,6 +92,7 @@ local function Hook(w)
 		for _, k in ipairs(x.kids or {}) do Rec(k) end
 	end
 	Rec(w)
+	w.shown = true -- a new form shows until hidden
 end
 local create = G.Create
 G.Create = function(spec, parent, ...) local w = create(spec, parent, ...) if w.name == "EldanSocial" then Hook(w) end return w end
@@ -372,6 +373,7 @@ E.db.profile.movers.social = { 0.5, 0.5, 0.5, 0.5, 500, -260, 960, 260 }
 S:ShowTab("Guild")
 o = S.wnd.offsets
 assert(o[3] == 960 and o[1] == 60, "widened at the screen's right: right edge on the screen's (" .. o[1] .. ", " .. o[3] .. ")")
+assert(o[2] == -260 and o[4] == 260, "moved left only: the top and bottom stay (" .. o[2] .. ", " .. o[4] .. ")")
 S:ShowTab("Friends")
 o = S.wnd.offsets
 assert(o[1] == 500 and o[3] == 960, "back on Friends: where the player put it")
@@ -569,6 +571,21 @@ assert(tips.Map == "" and tips.Mail == "" and tips.Note == "" and tips.Odd == ""
 P:ClosePopup()
 GameLib.GetKeyBinding = keyBinding
 
+-- A fit that errors: Social is still built and hidden at load, and Move mode still gives a later frame its handle and
+-- makes the Done bar.
+S.wnd:Close()
+brokenFit = function() error("a broken fit") end
+assert(pcall(S.Build, S) and not S.wnd.shown, "a fit that errors: the window is built, hidden")
+local un = E:MoverAnchor("social")
+assert(type(un) == "table" and un[5] == -520 and un[7] == -60, "a fit that errors: the place unfitted")
+local laterWnd = { IsValid = function() return true end, SetAnchorPoints = function() end, SetAnchorOffsets = function() end }
+E:RegisterMover("later", laterWnd, "Later", { 0, 0, 0, 0, 0, 0, 10, 10 })
+assert(pcall(E.ToggleMoveMode, E, true), "a fit that errors: Move mode still turns on")
+assert(E.movers.later.handle and E.wndMoveBar, "a fit that errors: the frame after it has its handle, and the Done bar is made")
+E:ToggleMoveMode(false)
+E:UnregisterMover("later")
+brokenFit = nil
+S:Build()
 G.Create, E.RegisterMover, Apollo.GetString, Apollo.LoadForm, Apollo.GetDisplaySize = create, registerMover, getString, loadForm, getDisplaySize
 E.ApplyMover, E.MoverAnchor = applyMover, moverAnchor
 print("social tests passed")
