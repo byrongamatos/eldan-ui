@@ -22,7 +22,9 @@ local STRINGS = {
 	LvlBuilder = "Action Set Builder", LvlClose = "Close", LvlMenu = "Level unlocks", LvlUnseen = "Unlocks you have not seen yet",
 }
 
-local WIN_W, HEAD, ICON, ABILS, ROW, ROWS, PAD = 440, 26, 36, 9, 34, 6, 8
+-- ponytail: ROWS unlock rows and no scroll; the reminder marks seen only those it showed, so the rest come next time.
+-- A scrolling list if a level ever has more.
+local WIN_W, HEAD, ICON, ABILS, ROW, ROWS, PAD = 440, 26, 36, 9, 34, 8, 8
 local Y_SUB, Y_POINTS, Y_STATS, Y_ABILS = HEAD + 8, HEAD + 30, HEAD + 50, HEAD + 74
 
 local function Cfg() return E.db.profile.windows.levelup end
@@ -296,14 +298,21 @@ function LU:OnPathLevelUp(nLevel, strMessage)
 end
 
 -- Once at login: the unlocks not seen yet, if any; shown here, they count as seen (the stock reminder's job).
+-- No player yet (a /reloadui can load before it, and no CharacterCreated follows): again a second later.
 function LU:Remind()
-	if self.reminded or not GameLib.GetPlayerUnit() then return end
+	if self.reminded then return end
+	if not GameLib.GetPlayerUnit() then
+		self.timerRemind = ApolloTimer.Create(1, false, "Remind", self)
+		return
+	end
 	self.reminded = true
 	local ok, raw = pcall(GameLib.GetPendingLevelUpUnlocks)
 	local list = LU.Map(ok and raw)
 	if not Cfg().enabled or #list == 0 then return end
 	self:Show({ kind = "level", level = GameLib.GetPlayerLevel() or 1, sub = L.LvlUnseen, list = list })
-	for _, u in ipairs(list) do if u.id then GameLib.MarkLevelUpUnlockViewed(u.id, true) end end
+	for i = 1, math.min(#list, ROWS) do
+		if list[i].id then GameLib.MarkLevelUpUnlockViewed(list[i].id, true) end
+	end
 end
 function LU:OnCharacterCreated() self:Keep() self:Remind() end
 

@@ -172,6 +172,23 @@ assert(viewed[1] == 9, "shown, so seen")
 LU:Hide()
 LU:Remind()
 assert(not LU.wnd.shown, "once")
+-- Ten pending (a jump over several levels): the eight rows shown are marked seen, the other two wait for next time.
+local ten = {}
+for i = 1, 10 do ten[i] = { strHeader = "Unlock " .. i, nId = 100 + i } end
+GameLib.GetPendingLevelUpUnlocks = function() return ten end
+LU.reminded, viewed = nil, {}
+LU:Remind()
+assert(F("Row8").shown and #viewed == 8 and viewed[8] == 108, "only what it showed is marked seen: " .. #viewed)
+LU:Hide()
+-- No player unit yet (a /reloadui loading before it, with no CharacterCreated after): it tries again a second later.
+GameLib.GetPlayerUnit = function() return nil end
+LU.reminded, timers.Remind = nil, nil
+LU:Remind()
+assert(timers.Remind == 1 and not LU.reminded and not LU.wnd.shown, "no unit: again later")
+GameLib.GetPlayerUnit = function() return unit end
+LU:Remind()
+assert(LU.wnd.shown and G.Find(F("Row1"), "Header").text == "Unlock 1", "the reminder once the unit is there")
+LU:Hide()
 LU:Page(1)
 assert(G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level.", "paging leaves the reminder's list")
 LU:Hide()
