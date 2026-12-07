@@ -7,7 +7,8 @@ local fired, called, chat = {}, {}, {}
 local function Did(s) return called[s] or 0 end
 local function Count(s) local n = 0 for _, f in ipairs(fired) do if f == s then n = n + 1 end end return n end
 Event_FireGenericEvent = function(s) fired[#fired + 1] = s end
-ApolloTimer = { Create = function() return { Stop = function() end } end }
+local timers = {}
+ApolloTimer = { Create = function(n, _, fn) timers[fn] = n return { Stop = function() end } end }
 Chat_PostDatachronMsg = function(id, s) chat[#chat + 1] = s end
 Creature_GetName = function(id) return "Caller" .. id end
 local function Q(id, state) return { id = id, state = state, GetId = function(self) return self.id end, GetState = function(self) return self.state end,
@@ -18,7 +19,7 @@ Quest = { QuestState_Achieved = 2, QuestState_Mentioned = 5, Quest2RewardType_It
 Money = { new = function(e) return { SetAmount = function(self, n) self.n = n end, GetMoneyString = function(self) return self.n .. "c" end } end }
 local function Lib(name) return function(...) called[name] = (called[name] or 0) + 1 end end
 CommunicatorLib = { CallbackLastContact = Lib("Callback"), IgnoreCallback = Lib("Ignore"), QueueNextCall = Lib("Next"), CallContact = Lib("CallContact"),
-	GetPathMissionDelivered = function(id) return id == 99 end, GetMessageLayoutForSpam = function() return { fDuration = 5 } end,
+	GetPathMissionDelivered = function(id) return id == 99 end, GetMessageLayoutForSpam = function(id) return { fDuration = id == 1 and 0 or 5 } end,
 	PlaySpamVO = function() return false end }
 local item = function(n) return { GetIcon = function() return "Icon" .. n end } end
 local npcText = { GetText = function() return "Help us, cadet!" end, HasVO = function() return true end, PlayVO = Lib("VO") }
@@ -69,6 +70,7 @@ C:OnCommunicator_ShowSpamMsg(99, 1, "path mission", false)
 assert(C.state == nil, "a path mission's call is skipped")
 C:OnCommunicator_ShowSpamMsg(1, 1, "Hello <there> & you", false)
 assert(C.state == "spam" and C.wndWin.shown and chat[1] == "Hello <there> & you", "a talking head shows and goes to chat")
+assert(timers.SpamDone == 9.5, "a row with no time of its own gets the stock 9.5 s")
 assert(not text.aml:find("you"), "typed out, not all at once: " .. text.aml)
 TypeAll()
 assert(text.aml:find("Hello &lt;there&gt; &amp; you", 1, true), "all typed, escaped: " .. text.aml)
@@ -137,4 +139,12 @@ C:OnCommunicator_ShowSpamMsg(5, 5, "one", false)
 C:OnCommunicator_ShowSpamMsg(6, 6, "two", false)
 C:OnChangeWorld()
 assert(C.state == nil and #C.spam == 0, "world change clears the queue")
+-- A long talking head stays until typed and read.
+C:OnCommunicator_ShowSpamMsg(7, 1, string.rep("x", 800), false)
+assert(C.state == "spam" and timers.SpamDone == 800 / 80 + 3, "a long text stays until typed and read: " .. timers.SpamDone)
+C:Ignore()
+-- At login the calls pending show on the bar.
+callbacks = { Q(700, Quest.QuestState_Mentioned) }
+C:OnQuestInit()
+assert(C.state == "pending" and C.wndBar.shown, "calls pending at login")
 print("communicator tests passed")

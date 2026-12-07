@@ -3,8 +3,8 @@
 -- window keeps face-to-face talks only (it is told to stay shut while a call is on).
 --
 -- The call bar shows only when there is a call: incoming (Answer rings the caller back, Ignore declines), missed, or
--- calls pending (the quests a missed or ignored call left Mentioned; click the bar for the list, each with Call and
--- Ignore). The window shows talking heads (queued, each for its own time, also posted to chat) and comm dialogs:
+-- calls pending (the quests a missed or ignored call left Mentioned; its Calls button opens the list, each with Call
+-- and Ignore). The window shows talking heads (queued, each for its own time, also posted to chat) and comm dialogs:
 -- the caller's portrait talking, their name, the text typed out, the quest's rewards and your answers. It fades out
 -- at the end. A world change drops the talking heads still queued.
 -- Fires DatachronCallIncoming, DatachronCallMissed and DatachronCallCleared as the stock bar did (HUDAlerts' pulse).
@@ -23,7 +23,7 @@ local STRINGS = {
 	WindowsComm = "Communicator", CommBar = "Datachron", CommWindow = "Communicator", CommMissed = "Missed call",
 	CommPending = "Calls pending", CommAnswer = "Answer", CommIgnore = "Ignore", CommCall = "Call", CommQueued = "+%d",
 	CommCalls = "Calls", CommTyping = "Typing speed (characters a second; 0: all at once)",
-	CommBarTip = "Click: the calls you missed or ignored.", CommTake = "Take: %s", CommXP = "%d XP", CommRep = "+%d %s",
+	CommTake = "Take: %s", CommXP = "%d XP", CommRep = "+%d %s",
 	CommTradeXP = "+%d %s XP",
 }
 
@@ -82,8 +82,7 @@ function C:Build()
 		G.Text("Count", { 1, 0, 1, 1, -148, 0, -124, 0 }, "", { right = true, color = theme.textDim }),
 		G.Button("Answer", { 1, 0, 1, 1, -120, 2, -62, -2 }, L.CommAnswer, theme, function() self:Answer() end),
 		G.Button("Ignore", { 1, 0, 1, 1, -60, 2, -2, -2 }, L.CommIgnore, theme, function() self:Ignore() end),
-	}, { Tooltip = L.CommBarTip }, { small = true })
-	bar.on = { MouseButtonUp = function(wnd, wndControl) if wnd == wndControl then self:ToggleList() end end }
+	}, nil, { small = true })
 	self.wndBar = G.Create(bar, nil)
 	E:RegisterMover("datachron", self.wndBar, L.CommBar, BarDefault)
 
@@ -291,7 +290,11 @@ function C:Spam(m)
 	Play(m.vo and "PlayUIDatachronSpam" or "PlayUIDatachronSpamNoVO")
 	Chat_PostDatachronMsg(m.creature, m.text)
 	self:ShowMsg(m)
-	self.timerEnd = ApolloTimer.Create(layout and layout.fDuration or SPAM_TIME, false, "SpamDone", self)
+	-- fDuration is 0 for most rows (seen in the client): then the stock time; and never shorter than the typing
+	-- plus a few seconds to read the end.
+	local dur, cps = layout and layout.fDuration or 0, Cfg().typing or 0
+	dur = math.max(dur > 0 and dur or SPAM_TIME, (cps > 0 and #m.text / cps or 0) + 3)
+	self.timerEnd = ApolloTimer.Create(dur, false, "SpamDone", self)
 end
 
 function C:SpamDone()
@@ -411,12 +414,13 @@ end
 
 function C:OnChangeWorld()
 	self.spam = {}
-	if self.state == "spam" then self:HideMsg() self.state = nil self:Next() end
+	if self.state == "spam" then self:HideMsg() self.state = nil end
+	self:Next()
 end
 
-function C:OnQuestStateChanged()
-	if self.state == "pending" or self.state == "missed" or self.wndList then self:Next() end
-end
+-- The calls pending follow the quest log: at login (QuestInit), after a reload (OnLoad) and as quests change.
+function C:OnQuestStateChanged() self:Next() end
+C.OnQuestInit = C.OnQuestStateChanged
 
 function C:Options()
 	return {
@@ -433,7 +437,8 @@ function C:OnLoad(e)
 	E:On("ThemeChanged", function() self:Build() end)
 	E:On("ProfileChanged", function() self:Build() end)
 	for _, ev in ipairs({ "Communicator_ShowQuestMsg", "Communicator_EndIncoming", "Communicator_ShowSpamMsg", "Communicator_SpamVOEnded",
-		"Dialog_ShowState", "Dialog_Close", "QuestStateChanged", "ChangeWorld" }) do
+		"Dialog_ShowState", "Dialog_Close", "QuestStateChanged", "QuestInit", "ChangeWorld" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
+	self:Next()
 end
