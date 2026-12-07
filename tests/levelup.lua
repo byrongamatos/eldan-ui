@@ -33,11 +33,15 @@ AbilityBook = { GetAvailablePower = function() return 2 end, GetAbilitiesList = 
 		{ strName = "Old one", tTiers = { { nLevelReq = 2, splObject = Sp(4) }, { nLevelReq = 10, splObject = Sp(5) } } } }
 end }
 E.Print = function(_, s) printed[#printed + 1] = s end
-E.db.profile.windows.levelup = { enabled = true, path = true, time = 15 }
-EldanUI_Windows = { parts = {} }
+-- Loaded as the client does, through Windows.lua, with a profile saved before the level-up window existed (no
+-- windows.levelup) and a player unit at load (a /reloadui in the world): the defaults must be in before it reads them.
+E.RegisterDefaults = function(_, k, d) E.Util.MergeDefaults(E.db.profile, { [k] = d }) end
+E.db.profile.windows = { comm = { typing = 80 } }
+dofile("EldanUI_Windows/Windows.lua")
 dofile("EldanUI_Windows/LevelUp.lua")
 local LU = EldanUI_Windows.parts[1]
-LU:OnLoad(E)
+EldanUI_Windows:OnLoad()
+assert(E.db.profile.windows.levelup.time == 15 and E.db.profile.windows.comm.typing == 80, "an old profile gets the level-up defaults")
 
 local mouse = false
 local function Hook()

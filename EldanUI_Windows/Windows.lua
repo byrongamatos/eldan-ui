@@ -9,11 +9,10 @@ function W:OnLoad()
 	local E = EldanUI_Shared
 	rawset(E.L, "Windows", "Windows")
 	local defaults, options = {}, {}
-	for _, part in ipairs(self.parts) do
-		defaults[part.key] = part.defaults
-		part:OnLoad(E)
-	end
+	-- The defaults first: a part reads its settings in OnLoad, and a profile saved before that part existed has none.
+	for _, part in ipairs(self.parts) do defaults[part.key] = part.defaults end
 	E:RegisterDefaults("windows", defaults)
+	for _, part in ipairs(self.parts) do part:OnLoad(E) end
 	for _, part in ipairs(self.parts) do
 		for _, o in ipairs(part:Options()) do options[#options + 1] = o end
 	end
