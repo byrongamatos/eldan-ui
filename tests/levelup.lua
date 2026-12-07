@@ -24,7 +24,8 @@ GameLib.GetUnlocksForLevel = function(n, sys)
 	if sys == 2 and n == 3 then return { { strHeader = "Scanbot", strDescription = "New look" } } end
 	return {}
 end
-GameLib.LevelUpUnlock = { Builder_AMPPoint = 5, WorldMapDungeon_Stormtalon = 1, Contracts = 7 }
+GameLib.LevelUpUnlock = { Builder_AMPPoint = 5, WorldMapDungeon_Stormtalon = 1, Contracts = 7, Tradeskills = 11, GroupFinder_Dungeons = 12 }
+PlayerPathLib = { GetPathLevelCap = function() return 30 end }
 GameLib.LevelUpUnlockType = { Class_Feature = 2, Class_Ability = 3 }
 Spell = { CodeEnumSpellTag = { Path = 7 } }
 AbilityBook = { GetAvailablePower = function() return 2 end, GetAbilitiesList = function(tag)
@@ -103,6 +104,10 @@ assert(fired[#fired] == "LevelUpUnlock_PvE_Contracts", "Contracts")
 LU:OpenBuilder()
 assert(fired[#fired] == "ToggleAbilitiesWindow", "the Action Set Builder button")
 
+-- An unlock no client addon has an event for (Tradeskills, a group finder queue): no event, only marked seen.
+local m = LU.Map({ { nId = 11, strHeader = "Tradeskills" }, { nId = 12, strHeader = "Dungeons" }, { nId = 1 } })
+assert(m[1].event == nil and m[2].event == nil and m[3].event == "LevelUpUnlock_WorldMapDungeon_Stormtalon", "only events the client knows: " .. tostring(m[1].event))
+
 -- Escape: the window is Escapable; the client closes it, and the timer stops on the next tick.
 assert(LU.wnd.node.Escapable == "1", "Escape closes it")
 LU.wnd.shown = false
@@ -132,6 +137,13 @@ LU:Build()
 assert(LU.wnd.shown and F("Title").text == "Level 10", "a rebuild keeps it open")
 LU:OnToggleLevelUpUnlockWindow()
 assert(not LU.wnd.shown, "toggles shut")
+
+-- Path levels page up to the path's cap (30), not the character's.
+LU:Show({ kind = "path", level = 29, browse = true })
+assert(F("Next").shown, "> under the path cap")
+LU:Page(1)
+assert(F("Title").text == "Path level 30" and not F("Next").shown, "no > at path level 30")
+LU:Hide()
 
 -- A path level: the path's unlocks and its ability's new tier.
 LU:OnPathLevelUp(3, "You are now a Scanner")

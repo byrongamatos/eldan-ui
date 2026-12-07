@@ -41,15 +41,22 @@ end
 
 -- The event a click fires, as the stock window did (other addons open the builder, the map... on it):
 -- LevelUpUnlock_<the unlock's name, less "Builder_">; four kinds go by their type (a class ability, an attribute, a
--- path item or title) and Contracts is PvE_Contracts. These are the LevelUpUnlock_* events the client knows.
+-- path item or title) and Contracts is PvE_Contracts. Only the LevelUpUnlock_* events the client's addons handle
+-- (KNOWN, from the API list); the other unlocks (group finder queues, tradeskills, expeditions...) fire nothing.
 local BY_TYPE = { Class_Ability = true, Class_Attribute = true, Path_Item = true, Path_Title = true }
 local RENAME = { Contracts = "PvE_Contracts" }
+local KNOWN = { "^AbilityTier%d$", "^AMP", "^Character_", "^GroupFinder_General$", "^Inventory_Salvage$", "^LASSlot%d$",
+	"^NewTierPoint$", "^PvE_Contracts$", "^TierPointSystem$", "^WorldMap" }
 local function Event(u)
 	for name, val in pairs(GameLib.LevelUpUnlockType or {}) do
 		if val == u.nType and BY_TYPE[name] then return "LevelUpUnlock_" .. name end
 	end
 	for name, val in pairs(GameLib.LevelUpUnlock or {}) do
-		if val == u.nId then return "LevelUpUnlock_" .. (RENAME[name] or (name:gsub("^Builder_", ""))) end
+		if val == u.nId then
+			name = RENAME[name] or (name:gsub("^Builder_", ""))
+			for _, k in ipairs(KNOWN) do if name:find(k) then return "LevelUpUnlock_" .. name end end
+			return
+		end
 	end
 end
 
@@ -79,6 +86,13 @@ function LU.Abilities(nLevel, tag)
 		end
 	end
 	return out
+end
+
+-- The level cap: the path's for path levels.
+function LU.Cap(path)
+	local f = path and PlayerPathLib and PlayerPathLib.GetPathLevelCap or GameLib.GetLevelCap
+	local ok, n = pcall(f)
+	return ok and tonumber(n) or (path and 30 or 50)
 end
 
 local function Stats()
@@ -232,7 +246,7 @@ function LU:Draw()
 		end
 	end
 	G.Find(wnd, "Prev"):Show(v.level > 2, true)
-	G.Find(wnd, "Next"):Show(v.level < (GameLib.GetLevelCap and GameLib.GetLevelCap() or 50), true)
+	G.Find(wnd, "Next"):Show(v.level < LU.Cap(path), true)
 	LU.height = y + 44 -- the buttons and the timer under the rows
 	local l, t, r = wnd:GetAnchorOffsets()
 	wnd:SetAnchorOffsets(l, t, r, t + LU.height)
