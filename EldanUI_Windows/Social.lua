@@ -32,6 +32,8 @@ local STRINGS = {
 	SocEntry = "A character name, or an email for an account friend",
 	SocLines = "Friends coming online and going offline, in chat", SocSound = "With the friend alert sound",
 	SocShowOffline = "Show offline friends", SocOpenInvite = "Open on a new friend request",
+	SocBadNote = "Eldan UI: the client refuses that note.", SocBadDisplayName = "Eldan UI: the client refuses that name.",
+	SocRemoveAccount = "Remove %s from your account friends?", SocYes = "Remove", SocNo = "Cancel",
 }
 
 local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
@@ -77,7 +79,7 @@ function S.FriendRows(list, bOffline, zones)
 		local on = f.fLastOnline == 0
 		if f.bFriend and not f.bIgnore and (bOffline or on) then
 			rows[#rows + 1] = { id = f.nId, name = f.strCharacterName, online = on, light = on and GREEN or GREY,
-				class = f.nClassId, level = f.nLevel, info = on and (f.strWorldZone or (zones or {})[f.nId]) or S.Since(f.fLastOnline), note = f.strNote,
+				class = f.nClassId, level = f.nLevel, info = on and ((f.strWorldZone ~= "" and f.strWorldZone) or (zones or {})[f.nId]) or S.Since(f.fLastOnline), note = f.strNote,
 				tip = Tip({ { L.SocTipNote, f.strNote }, { L.SocTipRealm, f.strRealmName }, { L.SocTipLast, not on and S.Since(f.fLastOnline) } }) }
 		end
 	end
@@ -167,7 +169,20 @@ function S.ResultText(eResult, strName)
 end
 
 -- A character name: letters, spaces, apostrophes and hyphens, and the client's own check when it has one.
--- ponytail: the CodeEnumUserText value for a character name is not confirmed; without it the pattern alone decides.
+-- Without the client's check (an older client) the pattern alone decides.
+-- Your public note and display name: sent only when changed and the client's check passes; a name is never empty.
+function S:SetStatus(strField, str)
+	local P, U = FriendshipLib, GameLib.CodeEnumUserText or {}
+	str = Trim(str)
+	local name = strField == "strDisplayName"
+	if str == ((P.GetPersonalStatus and P.GetPersonalStatus() or {})[strField] or "") or (name and str == "") then return end
+	local e = name and U.FriendshipAccountName or U.FriendshipAccountPublicNote
+	if e and GameLib.IsTextValid and not GameLib.IsTextValid(str, e, GameLib.CodeEnumUserTextFilterClass.Strict) then
+		return E:Print(name and L.SocBadDisplayName or L.SocBadNote)
+	end
+	if name then P.SetPublicDisplayName(str) else P.SetPublicNote(str) end
+end
+
 function S.ValidName(str)
 	if not str:find("^%a[%a '%-]*$") or #str > 40 then return false end
 	local e = GameLib.CodeEnumUserText and GameLib.CodeEnumUserText.CharacterName
@@ -212,8 +227,8 @@ function S:Build()
 			}, function(v) P.SetPersonalPresenceState(v) end),
 			G.Toggle("Strangers", { 0.55, 0, 1, 0, 8, 54, 0, 78 }, L.SocStrangers, theme, me.bIgnoreStrangerInvites == true,
 				function(b) P.SetPersonalIgnoreStrangersState(b) end),
-			Field("PublicNote", { 0, 0, 0.55, 0, 0, 82, -4, 106 }, L.SocNote, theme, me.strPublicNote or "", function(s) P.SetPublicNote(Trim(s)) end),
-			Field("DisplayName", { 0.55, 0, 1, 0, 4, 82, 0, 106 }, L.SocName, theme, me.strDisplayName or "", function(s) P.SetPublicDisplayName(Trim(s)) end),
+			Field("PublicNote", { 0, 0, 0.55, 0, 0, 82, -4, 106 }, L.SocNote, theme, me.strPublicNote or "", function(s) self:SetStatus("strPublicNote", s) end),
+			Field("DisplayName", { 0.55, 0, 1, 0, 4, 82, 0, 106 }, L.SocName, theme, me.strDisplayName or "", function(s) self:SetStatus("strDisplayName", s) end),
 		} },
 		{ name = "WhoBar", anchor = { 0, 1, 1, 1, 8, -112, -8, -6 }, attrs = { IgnoreMouse = true }, children = {
 			G.Input("WhoEntry", { 0, 0, 1, 0, 0, 0, -90, 24 }, theme, "", { onReturn = function(str) self:Who(str) end }),
@@ -348,11 +363,15 @@ function S:SecondRow(theme)
 	return gs, bHouse
 end
 
--- A hosted tab: the stock addon builds its pane into ours once (a circle again when another circle is picked).
+-- A hosted tab: the stock addon builds its pane into ours once. Another circle (or a new guild): the stock addon lets
+-- go of the old one first, as the stock frame did, or it adds its rows a second time.
+-- ponytail: a guild is known by its name, in case the client hands out a new object per call; a renamed guild is
+-- built again, which is harmless.
 function S:Host(key, gs)
 	local g = key == "Guild" and gs.guild or key == "Community" and gs.community or key == "Circle" and gs.circles[self.circle or 1] or nil
-	local data = g or true
+	local data = g and g:GetName() or true
 	if self.hosted[key] == data then return end
+	if self.hosted[key] ~= nil then Event_FireGenericEvent("GenericEvent_Destroy" .. HOSTED[key]) end
 	self.hosted[key] = data
 	Event_FireGenericEvent("GenericEvent_Initialize" .. HOSTED[key], G.Find(self.wnd, "Pane" .. key), g)
 end
@@ -421,8 +440,9 @@ function S:Open(tab, nCircle)
 	self:ShowTab(tab or self.tab or "Friends", nCircle)
 end
 
+-- A key closes the window when it shows that key's tab (the Social key: any); on another tab it switches there.
 function S:Toggle(tab)
-	if self.wnd and self.wnd:IsValid() and self.wnd:IsVisible() then return self.wnd:Close() end
+	if self.wnd and self.wnd:IsValid() and self.wnd:IsVisible() and (not tab or tab == self.tab) then return self.wnd:Close() end
 	self:Open(tab)
 end
 
@@ -496,6 +516,23 @@ function S:OnFriendshipLocation(arLocations)
 	self:Fill()
 end
 
+-- The client's player menu asks the friends list to confirm removing an account friend (we replace that list).
+function S:OnEventGeneric_ConfirmRemoveAccountFriend(nId)
+	local strName = tostring(nId)
+	for _, f in ipairs(FriendshipLib.GetAccountList() or {}) do if f.nId == nId then strName = f.strCharacterName or strName end end
+	if self.wndConfirm and self.wndConfirm:IsValid() then self.wndConfirm:Destroy() end
+	local theme = E:Theme()
+	local function Close() if self.wndConfirm and self.wndConfirm:IsValid() then self.wndConfirm:Close() end end
+	local spec = G.Window("EldanSocialConfirm", { 0.5, 0.5, 0.5, 0.5, -150, -165, 150, -75 }, theme, {
+		G.Text("Question", { 0, 0, 1, 0, 10, 8, -10, 46 }, string.format(L.SocRemoveAccount, strName), { center = true, wrap = true, color = theme.text }),
+		G.Button("Yes", { 0.5, 1, 0.5, 1, -130, -34, -10, -10 }, L.SocYes, theme, function() FriendshipLib.AccountRemove(nId) Close() end),
+		G.Button("No", { 0.5, 1, 0.5, 1, 10, -34, 130, -10 }, L.SocNo, theme, Close),
+	}, { Escapable = true, Moveable = true })
+	spec.on = { WindowClosed = function(wnd, wndControl) if wnd == wndControl then wnd:Destroy() end end }
+	self.wndConfirm = G.Create(spec, nil)
+	self.wndConfirm:ToFront()
+end
+
 function S:OnFriendshipResult(strName, eResult) Post(S.ResultText(eResult, strName)) end
 
 -- New requests: a line in chat, the Menu alert, and (a setting) the window on Requests.
@@ -514,7 +551,7 @@ S.OnFriendshipInvitesRecieved = S.OnInvites
 S.OnFriendshipAccountInvitesRecieved = S.OnInvites
 
 function S:OnInterfaceMenuListHasLoaded()
-	Event_FireGenericEvent("InterfaceMenuList_NewAddOn", L.SocTitle, { "ToggleSocialWindow", "SocialPanel", "Icon_Windows32_UI_CRB_InterfaceMenu_Social" })
+	Event_FireGenericEvent("InterfaceMenuList_NewAddOn", L.SocTitle, { "ToggleSocialWindow", "Social", "Icon_Windows32_UI_CRB_InterfaceMenu_Social" })
 	self:Alert()
 end
 
@@ -552,7 +589,7 @@ function S:OnLoad(e)
 		"FriendshipAccountCharacterLevelUpdate", "GuildChange" }) do
 		Apollo.RegisterEventHandler(ev, "Refresh", self)
 	end
-	for _, ev in ipairs({ "FriendshipUpdateOnline", "FriendshipResult", "FriendshipLocation", "WhoResponse", "FriendshipInvitesRecieved", "FriendshipAccountInvitesRecieved",
+	for _, ev in ipairs({ "FriendshipUpdateOnline", "FriendshipResult", "FriendshipLocation", "WhoResponse", "EventGeneric_ConfirmRemoveAccountFriend", "FriendshipInvitesRecieved", "FriendshipAccountInvitesRecieved",
 		"InterfaceMenuListHasLoaded" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end

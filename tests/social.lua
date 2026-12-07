@@ -1,7 +1,8 @@
 -- The social window (EldanUI_Windows/Social.lua) against the guide test's stub client (run after tests/levelup.lua):
 -- the friends rows (online first, no ignores), account friends by presence, ignores and rivals, requests (respond,
 -- seen, the Menu alert), the chat lines (online and offline, a request's result, a new request), adding by name and
--- by email, whisper and the friend menu, the open events, and a new look keeping it open.
+-- by email, whisper and the friend menu, removing an account friend, your note and name, the open events and keys, the
+-- hosted stock panes, Who, and a new look keeping it open.
 local E, G = EldanUI_Shared, EldanUI_Shared.Gui
 local fired, posted, sounds, calls = {}, {}, 0, {}
 local function Call(name) return function(...) calls[#calls + 1] = { name, ... } end end
@@ -22,7 +23,7 @@ GameLib.CodeEnumClass = GameLib.CodeEnumClass or {}
 local list = {
 	{ nId = 1, strCharacterName = "Abe", bFriend = true, fLastOnline = 3.5, nLevel = 20, nClassId = 1, strNote = "met in Algoroc" },
 	{ nId = 2, strCharacterName = "Zed", bFriend = true, fLastOnline = 0, nLevel = 50, nClassId = 2, strWorldZone = "Thayd" },
-	{ nId = 3, strCharacterName = "bob", bFriend = true, fLastOnline = 0, nLevel = 49, nClassId = 3 },
+	{ nId = 3, strCharacterName = "bob", bFriend = true, fLastOnline = 0, nLevel = 49, nClassId = 3, strWorldZone = "" },
 	{ nId = 4, strCharacterName = "Ian", bFriend = true, bIgnore = true, fLastOnline = 0 },
 	{ nId = 5, strCharacterName = "Rex", bRival = true, fLastOnline = 0, nLevel = 30 },
 }
@@ -50,7 +51,7 @@ FriendshipLib = {
 	RespondToInvite = Call("RespondToInvite"), AccountInviteRespond = Call("AccountInviteRespond"),
 	InviteMarkSeen = Call("InviteMarkSeen"), AccountInviteMarkSeen = Call("AccountInviteMarkSeen"),
 	SetPersonalPresenceState = Call("SetPersonalPresenceState"), SetPersonalIgnoreStrangersState = Call("SetPersonalIgnoreStrangersState"),
-	SetPublicNote = Call("SetPublicNote"), SetPublicDisplayName = Call("SetPublicDisplayName"),
+	SetPublicNote = Call("SetPublicNote"), SetPublicDisplayName = Call("SetPublicDisplayName"), AccountRemove = Call("AccountRemove"),
 }
 -- No guild, circle, community or house until the hosted tabs' checks.
 local function Guild(e, name) return { GetType = function() return e end, GetName = function() return name end } end
@@ -78,11 +79,25 @@ local function Hook(w)
 end
 local create = G.Create
 G.Create = function(spec, parent, ...) local w = create(spec, parent, ...) if w.name == "EldanSocial" then Hook(w) end return w end
+-- Each form keeps its handler table, so a test can send a window the client's own events (Signal).
+local loadForm = Apollo.LoadForm
+Apollo.LoadForm = function(xml, name, parent, h) local w = loadForm(xml, name, parent, h) w.handler = h return w end
+local function Signal(w, strEvent, ...)
+	local root = w
+	while not rawget(root, "handler") do root = rawget(root, "parent") end
+	for _, n in ipairs(w.node) do
+		if n.__XmlNode == "Event" and n.Name == strEvent then return root.handler[n.Function](root.handler, ...) end
+	end
+	error("no " .. strEvent .. " on " .. tostring(w.name))
+end
+local registerEvent, registered = Apollo.RegisterEventHandler, {}
+Apollo.RegisterEventHandler = function(ev, fn) registered[ev] = fn end
 
 EldanUI_Windows = { parts = {} }
 dofile("EldanUI_Windows/Social.lua")
 local S = EldanUI_Windows.parts[1]
 S:OnLoad(E)
+Apollo.RegisterEventHandler = registerEvent
 local function F(name) return G.Find(S.wnd, name) end
 local function Rows() return F("List").kids end
 local function Text(row, name) return G.Find(row, name).node.Text end
@@ -110,6 +125,7 @@ assert(Called("Remove")[2] == 5 and Called("Remove")[3] == 3, "Remove takes the 
 -- The window: the Social key opens it on Friends, in the order above.
 S:OnToggleSocialWindow()
 assert(S.wnd.shown and S.tab == "Friends" and #Rows() == 3, "opens on Friends")
+assert(Text(Rows()[1], "Info") == "Wilderrun", "an empty zone in the list is no zone: " .. Text(Rows()[1], "Info"))
 assert(Text(Rows()[1], "Name") == "bob" and Text(Rows()[3], "Info"):find("met in Algoroc", 1, true), "rows drawn with the note")
 assert(S.wnd.node.Escapable == "1", "Escape closes it")
 assert(F("Count").text == "2 online", "online count in the title: " .. tostring(F("Count").text))
@@ -127,6 +143,17 @@ S:ShowTab("Account")
 assert(#Rows() == 3, "account rows")
 S:Whisper(S.rows[1])
 assert(Fired("Event_EngageAccountWhisper")[2] == "Ada#1", "account whisper")
+-- Removing an account friend: the client's menu asks the friends list (us) to confirm; Cancel sends nothing.
+assert(registered.EventGeneric_ConfirmRemoveAccountFriend == "OnEventGeneric_ConfirmRemoveAccountFriend", "the confirm event is ours")
+S:OnEventGeneric_ConfirmRemoveAccountFriend(22)
+assert(G.Find(S.wndConfirm, "Question").node.Text == "Remove Bo#2 from your account friends?" and not Called("AccountRemove"), "asks first")
+local no = G.Find(S.wndConfirm, "No")
+Signal(no, "MouseButtonUp", no, no, 0)
+assert(not Called("AccountRemove"), "Cancel removes nothing")
+S:OnEventGeneric_ConfirmRemoveAccountFriend(22)
+local yes = G.Find(S.wndConfirm, "Yes")
+Signal(yes, "MouseButtonUp", yes, yes, 0)
+assert(Called("AccountRemove") and Called("AccountRemove")[2] == 22, "Remove removes that account friend")
 -- Offline friends hidden by the setting.
 E.db.profile.windows.social.offline = false
 S:ShowTab("Friends")
@@ -135,10 +162,17 @@ E.db.profile.windows.social.offline = true
 
 -- Requests: the Menu alert counts the new ones; the tab marks them seen; Accept answers Accept.
 S:Alert()
-assert(Fired("InterfaceMenuList_AlertAddOn")[3][3] == 1, "the alert counts one new request")
+assert(Fired("InterfaceMenuList_AlertAddOn")[3][1] == true and Fired("InterfaceMenuList_AlertAddOn")[3][3] == 1, "the alert lit with one new request")
 S:ShowTab("Requests")
-assert(Called("InviteMarkSeen")[2] == 7 and Fired("EventGeneric_FriendInviteSeen") and Fired("InterfaceMenuList_AlertAddOn")[3][3] == 0, "seen when the tab opens")
+assert(Called("InviteMarkSeen")[2] == 7 and Fired("EventGeneric_FriendInviteSeen") and Fired("InterfaceMenuList_AlertAddOn")[3][1] == false and Fired("InterfaceMenuList_AlertAddOn")[3][3] == 0, "seen when the tab opens: the alert out")
 assert(Text(Rows()[1], "Info"):find("7 days left", 1, true), "days left: " .. Text(Rows()[1], "Info"))
+-- A double-click on a request or an ignore whispers nobody.
+local nFired = #fired
+Signal(Rows()[1], "MouseButtonDown", Rows()[1], Rows()[1], 0, 0, 0, true)
+S:ShowTab("Ignored")
+Signal(Rows()[1], "MouseButtonDown", Rows()[1], Rows()[1], 0, 0, 0, true)
+assert(#fired == nFired, "no whisper from Requests or Ignored")
+S:ShowTab("Requests")
 S.rows[1].buttons[1][2]()
 local c = Called("RespondToInvite")
 assert(c[2] == 7 and c[3] == FriendshipLib.FriendshipResponse_Accept, "Accept answers Accept")
@@ -204,6 +238,34 @@ S:Entry():SetText("mira@example.com")
 S:AddAccount()
 assert(calls[#calls][1] == "AccountAddByEmail" and calls[#calls][2] == "mira@example.com", "account friend by email")
 
+-- Your note and name: sent when changed and the client's check passes; never an unchanged one or an empty name.
+nCalls = #calls
+S:SetStatus("strPublicNote", "  ")
+S:SetStatus("strDisplayName", " Me ")
+S:SetStatus("strDisplayName", "")
+assert(#calls == nCalls, "unchanged or empty: nothing sent")
+local userText, isValid, filter = GameLib.CodeEnumUserText, GameLib.IsTextValid, GameLib.CodeEnumUserTextFilterClass
+GameLib.CodeEnumUserText = { FriendshipAccountPublicNote = 1, FriendshipAccountName = 2 }
+GameLib.CodeEnumUserTextFilterClass = { Strict = 0 }
+GameLib.IsTextValid = function(str, e) return not str:find("bad", 1, true) and e ~= nil end
+S:SetStatus("strPublicNote", "bad words")
+S:SetStatus("strDisplayName", "bad")
+assert(#calls == nCalls, "the client refuses: nothing sent")
+local edit = G.Find(G.Find(F("PublicNote"), "Input"), "Edit")
+edit:SetText(" back soon ")
+Signal(edit, "EditBoxReturn", edit, edit)
+assert(calls[#calls][1] == "SetPublicNote" and calls[#calls][2] == "back soon", "the note field sends a new note")
+S:SetStatus("strDisplayName", "Mia")
+assert(calls[#calls][1] == "SetPublicDisplayName" and calls[#calls][2] == "Mia", "a new name")
+GameLib.CodeEnumUserText, GameLib.IsTextValid, GameLib.CodeEnumUserTextFilterClass = userText, isValid, filter
+
+-- Every setting has its entry.
+for k in pairs(S.defaults) do
+	local found = false
+	for _, o in ipairs(S:Options()) do if o.path == "windows.social." .. k then found = true end end
+	assert(found, "a settings entry for " .. k)
+end
+
 -- Loading: until the list is in, a line says so.
 loaded = false
 S:ShowTab("Friends")
@@ -213,7 +275,7 @@ loaded = true
 -- Opening events: each on its tab; the Menu entry; /eui social toggles.
 S:OnGenericEvent_OpenFriendsPanel()
 assert(S.tab == "Friends" and S.wnd.shown, "the friends panel event")
-assert(Fired("InterfaceMenuList_NewAddOn")[3][1] == "ToggleSocialWindow", "listed in the Menu")
+assert(Fired("InterfaceMenuList_NewAddOn")[3][1] == "ToggleSocialWindow" and Fired("InterfaceMenuList_NewAddOn")[3][2] == "Social", "listed in the Menu, with the Social key")
 E.slash.social("")
 assert(not S.wnd.shown, "/eui social toggles it shut")
 -- A new look rebuilds it: open, it stays open on its tab.
@@ -228,6 +290,8 @@ S.wnd:Close()
 local guild, c1, c2, comm = Guild(1, "The Guild"), Guild(2, "Crafters"), Guild(2, "Raiders"), Guild(7, "Hilltop")
 guilds = { guild, c1, Guild(4, "An arena team"), c2, comm }
 local function Count(name) local n = 0 for _, f in ipairs(fired) do if f[1] == name then n = n + 1 end end return n end
+-- How many panes a stock addon holds: each Initialize without a Destroy before the next adds its rows again.
+local function Live(x) return Count("GenericEvent_Initialize" .. x) - Count("GenericEvent_Destroy" .. x) end
 fired = {}
 S:OnGenericEvent_OpenGuildPanel()
 local init = Fired("GenericEvent_InitializeGuild")
@@ -248,9 +312,13 @@ guilds = keep
 -- Circles: one pane, built again for another circle.
 S:ShowTab("Circle", 2)
 assert(Fired("GenericEvent_InitializeCircles")[3] == c2 and Fired("GenericEvent_InitializeCircles")[2] == F("PaneCircle"), "the second circle")
+assert(Live("Circles") == 1, "one circle pane")
 S:ShowTab("Circle", 1)
+assert(Live("Circles") == 1 and fired[#fired - 1][1] == "GenericEvent_DestroyCircles", "another circle: the old one let go first")
 S:ShowTab("Circle", 1)
-assert(Count("GenericEvent_InitializeCircles") == 2 and Fired("GenericEvent_InitializeCircles")[3] == c1, "another circle: built again, once")
+S:ShowTab("Circle", 2)
+S:ShowTab("Circle", 1)
+assert(Count("GenericEvent_InitializeCircles") == 4 and Live("Circles") == 1 and Fired("GenericEvent_InitializeCircles")[3] == c1, "circle 2, 1, 2, 1: one pane at a time")
 -- Neighbors without a house: back to Friends, nothing built.
 S:ShowTab("Neighbors")
 assert(S.tab == "Friends" and Count("GenericEvent_InitializeNeighbors") == 0 and F("List").shown, "no house: no Neighbors")
@@ -258,14 +326,29 @@ house = true
 S:ShowTab("Neighbors")
 assert(Count("GenericEvent_InitializeNeighbors") == 1 and F("TabNeighbors").enabled == true, "with a house")
 -- Closed: the built panes are told (not the others); opened again, built again.
+-- (The client's own close: Escape or x send WindowClosed.)
 S.wnd:Close()
-S:OnClosed()
-assert(Count("GenericEvent_DestroyGuild") == 1 and Count("GenericEvent_DestroyCircles") == 1 and Count("GenericEvent_DestroyNeighbors") == 1
-	and Count("GenericEvent_DestroyCommunities") == 0, "closing destroys what was built")
+Signal(S.wnd, "WindowClosed", S.wnd, S.wnd)
+assert(Live("Guild") == 0 and Live("Circles") == 0 and Live("Neighbors") == 0 and Count("GenericEvent_DestroyCommunities") == 0,
+	"closing destroys what was built")
 S:OnToggleGuild()
 assert(S.wnd.shown and Count("GenericEvent_InitializeGuild") == 2, "the guild key opens it on Guild, built again")
 S:OnToggleGuild()
 assert(not S.wnd.shown, "and toggles it shut")
+-- Open on another tab, the guild key switches to Guild.
+S:Open("Friends")
+S:OnToggleGuild()
+assert(S.wnd.shown and S.tab == "Guild", "the guild key on Friends shows Guild")
+-- Another guild while its tab is open: the old pane let go first; the same guild (a new object) is not built again.
+local nInit = Count("GenericEvent_InitializeGuild")
+guilds = { Guild(1, "The Guild"), c1, c2, comm }
+S:Refresh()
+assert(Count("GenericEvent_InitializeGuild") == nInit, "the same guild: not built again")
+guilds = { Guild(1, "New Guild"), c1, c2, comm }
+S:Refresh()
+assert(Live("Guild") == 1 and Count("GenericEvent_InitializeGuild") == nInit + 1, "a new guild: built once, the old one let go")
+S.wnd:Close()
+guilds = { guild, c1, c2, comm }
 -- Leaving the guild while on its tab: back to Friends.
 S:Open("Guild")
 guilds = { c1, c2, comm }
@@ -297,13 +380,16 @@ assert(Fired("GenericEvent_ChatLogWhisper")[2] == "Ana", "a click on a Who row w
 S:Row(1, S.rows[1], E:Theme()).on.MouseButtonDown(who1, who1, 1, 0, 0, false)
 local m = Fired("GenericEvent_NewContextMenuPlayerDetailed")
 assert(m and m[3] == "Ana", "right-click: the player menu")
--- The Who key toggles it on Who.
+-- The Who key toggles it on Who; on another tab it switches to Who.
 S:OnToggleWhoWindow()
 assert(not S.wnd.shown, "the Who key closes it")
-S.tab = "Friends"
 S:OnToggleWhoWindow()
 assert(S.wnd.shown and S.tab == "Who", "and opens it on Who")
-S.wnd:Close()
+S:ShowTab("Friends")
+S:OnToggleWhoWindow()
+assert(S.wnd.shown and S.tab == "Who", "the Who key on Friends shows Who")
+S:OnToggleSocialWindow()
+assert(not S.wnd.shown, "the Social key closes it on any tab")
 
 -- The Panels data texts: a left click opens the window on Friends or Guild, a right click keeps the whisper list.
 local registerAddon, P = Apollo.RegisterAddon, nil
@@ -324,5 +410,5 @@ P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInp
 P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Right)
 assert(nClick == 1, "a data text with no window: left click as before, right click nothing")
 
-G.Create, E.RegisterMover, Apollo.GetString = create, registerMover, getString
+G.Create, E.RegisterMover, Apollo.GetString, Apollo.LoadForm = create, registerMover, getString, loadForm
 print("social tests passed")
