@@ -14,7 +14,7 @@ GameLib.LevelUpUnlockSystem = { Level = 1, Path = 2 }
 GameLib.GetPlayerUnit = function() return unit end
 GameLib.GetPlayerLevel = function() return 10 end
 GameLib.GetLevelCap = function() return 50 end
-GameLib.MarkLevelUpUnlockViewed = function(id) viewed[#viewed + 1] = id end
+GameLib.MarkLevelUpUnlockViewed = function(id) viewed[#viewed + 1] = id or "nil" end
 GameLib.GetUnlocksForLevel = function(n, sys)
 	if sys == 1 and n == 10 then
 		return { { nLevel = 10, strHeader = "AMP point", strDescription = "Spend it in the builder", strIcon = "AmpIcon", nId = 5, nType = 2 },
@@ -22,6 +22,7 @@ GameLib.GetUnlocksForLevel = function(n, sys)
 			{ strHeader = "Contracts", nId = 7, nType = 2, strIcon = "IconSprites:X" } }
 	end
 	if sys == 2 and n == 3 then return { { strHeader = "Scanbot", strDescription = "New look" } } end
+	if n == 13 then error("no data for this level") end
 	return {}
 end
 GameLib.LevelUpUnlock = { Builder_AMPPoint = 5, WorldMapDungeon_Stormtalon = 1, Contracts = 7, Tradeskills = 11, GroupFinder_Dungeons = 12 }
@@ -46,7 +47,7 @@ local LU = EldanUI_Windows.parts[1]
 EldanUI_Windows:OnLoad()
 assert(E.db.profile.windows.levelup.time == 15 and E.db.profile.windows.comm.typing == 80, "an old profile gets the level-up defaults")
 
-local mouse = false
+local mouse, fades = false, {}
 local function Hook(w)
 	w.GetAnchorOffsets = function() return -220, 150, 220, 250 end
 	w.ContainsMouse = function() return mouse end
@@ -56,7 +57,7 @@ local function Hook(w)
 		x.Show = function(self, b) self.shown = b end
 		x.SetText = function(self, s) self.text = s end
 		x.SetSprite = function(self, s) self.sprite = s end
-		x.SetOpacity = function() end
+		x.SetOpacity = function(_, f) fades[#fades + 1] = f end
 		x.SetAnchorOffsets = function(self, l, t, r, b) self.top, self.height = t, b - t end
 		x.SetProgress = function(self, f) self.progress = f end
 		for _, k in ipairs(x.kids or {}) do Rec(k) end
@@ -96,7 +97,7 @@ assert(d[8] - d[6] == 342, "the mover is the window's height: " .. (d[8] - d[6])
 LU:Open(1)
 assert(fired[#fired] == "LevelUpUnlock_AMPPoint" and viewed[1] == 5, "fires the unlock's event and marks it seen")
 LU:Open(2)
-assert(#viewed == 1, "no id, nothing to mark")
+assert(#viewed == 1, "no id, nothing to mark: " .. tostring(viewed[2]))
 LU:Open(3)
 assert(fired[#fired] == "LevelUpUnlock_Class_Ability", "a class ability goes by its type (its id is not an unlock's)")
 LU:Open(4)
@@ -131,6 +132,20 @@ LU:Page(1)
 assert(F("Title").text == "Level 11" and G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level." and not F("Row2").shown, "an empty level")
 assert(F("Points").shown == false and F("Stats").shown == false and F("AbilLabel").shown == false, "empty lines hidden")
 assert(F("Row1").top == 60 and LU.wnd.height == 138, "an empty level: one row at 60, a 138 px window: " .. tostring(LU.wnd.height))
+-- A level whose unlocks cannot be read (the call throws): nothing new, no error.
+LU:Page(2)
+assert(F("Title").text == "Level 13" and G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level.", "a level that throws")
+-- The ends: no < at level 2 (and paging stops there), no > at the cap.
+LU:Show({ kind = "level", level = 3, browse = true })
+assert(F("Prev").shown, "< above level 2")
+LU:Page(-1)
+assert(F("Title").text == "Level 2" and not F("Prev").shown, "no < at level 2")
+LU:Page(-1)
+assert(F("Title").text == "Level 2", "paging stops at 2")
+LU:Show({ kind = "level", level = 49, browse = true })
+assert(F("Next").shown, "> under the cap")
+LU:Page(1)
+assert(not F("Next").shown, "no > at 50")
 LU:Show({ kind = "level", level = 10, browse = true })
 -- A new look or profile rebuilds the window: an open one stays open, with what it showed.
 LU:Build()
@@ -138,14 +153,13 @@ assert(LU.wnd.shown and F("Title").text == "Level 10", "a rebuild keeps it open"
 LU:OnToggleLevelUpUnlockWindow()
 assert(not LU.wnd.shown, "toggles shut")
 
+-- A path level: the path's unlocks and its ability's new tier.
 -- Path levels page up to the path's cap (30), not the character's.
 LU:Show({ kind = "path", level = 29, browse = true })
 assert(F("Next").shown, "> under the path cap")
 LU:Page(1)
 assert(F("Title").text == "Path level 30" and not F("Next").shown, "no > at path level 30")
 LU:Hide()
-
--- A path level: the path's unlocks and its ability's new tier.
 LU:OnPathLevelUp(3, "You are now a Scanner")
 assert(F("Title").text == "Path level 3" and F("Sub").text == "You are now a Scanner" and F("Abil1").sprite == "Icon2", "path level")
 assert(G.Find(F("Row1"), "Header").text == "Scanbot", "path unlocks")
@@ -162,8 +176,11 @@ LU:OnPathLevelUp(4, "")
 assert(not LU.wnd.shown, "path levels off")
 
 -- The slash commands: a preview at the nearest level with unlocks, the fields of an unlock.
+-- From level 12 (nothing there, 11 neither) down to 10.
+GameLib.GetPlayerLevel = function() return 12 end
 E.slash.levelup("test")
-assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Stats").text:find("Max health %+812"), "the preview")
+GameLib.GetPlayerLevel = function() return 10 end
+assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Stats").text:find("Max health %+812"), "the preview, at the nearest level with unlocks: " .. F("Title").text)
 E.slash.levelup("dump")
 assert(#printed >= 4 and printed[#printed - 3]:find("AMP point | Spend it in the builder | AmpIcon | type 2 id 5", 1, true), "dump: " .. tostring(printed[#printed - 3]))
 
@@ -203,6 +220,16 @@ assert(LU.wnd.shown and G.Find(F("Row1"), "Header").text == "Unlock 1", "the rem
 LU:Hide()
 LU:Page(1)
 assert(G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level.", "paging leaves the reminder's list")
+LU:Hide()
+
+-- The fade in: with Animations on from 0 to 1; off, none.
+fades = {}
+LU:Show({ kind = "level", level = 10, browse = true })
+assert(fades[1] == 0 and fades[2] == 1, "fades in with Animations on")
+E.db.profile.general.skin = { border = "full", anim = false }
+fades = {}
+LU:Show({ kind = "level", level = 10, browse = true })
+assert(#fades == 0, "no fade with Animations off")
 LU:Hide()
 
 -- A painted look: the spark behind the level, still with Animations off.
