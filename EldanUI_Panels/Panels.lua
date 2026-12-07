@@ -11,7 +11,7 @@ local STRINGS = {
 	Panels = "Panels and data texts", PanelLeft = "Left panel", PanelRight = "Right panel",
 	ShowPanel = "Show", Backdrop = "Backdrop", Width = "Width", Height = "Height", Slot = "Data text %d",
 	DataBars = "Data bars", BarXp = "XP bar", BarPath = "Path bar", BarRep = "Reputation bar", BarHeight = "Bar height",
-	Clock24 = "24-hour clock", Menu = "Menu", MenuOptions = "Game options", MenuStore = "Store",
+	Clock24 = "24-hour clock", Menu = "Menu", MenuOptions = "Game options", MenuStore = "Store", MenuKey = "Key: %s",
 	DtNone = "(empty)", DtDurability = "Durability", DtCredits = "Credits", DtSystem = "FPS, latency and time",
 	DtProgress = "XP and path", DtFriends = "Friends", DtGuild = "Guild", DtBags = "Bags",
 	Durability = "Dur %s", DurabilityAll = "All equipped items are fully repaired.",
@@ -356,7 +356,7 @@ function P:ClosePopup()
 	self.popup = nil
 end
 
--- rows: { {label, fn}, ... } shown above `wndFrom` (left edges lined up).
+-- rows: { {label, fn, tooltip}, ... } shown above `wndFrom` (left edges lined up).
 function P:ShowPopup(wndFrom, rows)
 	local bWasOpen = self.popup ~= nil and self.popupFrom == wndFrom
 	self:ClosePopup()
@@ -365,10 +365,12 @@ function P:ShowPopup(wndFrom, rows)
 	local nRow, nWidth = 20, 180
 	local children = {}
 	for i, row in ipairs(rows) do
-		children[#children + 1] = G.Button("Row" .. i, G.Box(2, 2 + (i - 1) * nRow, nWidth - 4, nRow - 2), row[1], theme, function()
+		local btn = G.Button("Row" .. i, G.Box(2, 2 + (i - 1) * nRow, nWidth - 4, nRow - 2), row[1], theme, function()
 			self:ClosePopup()
 			row[2]()
 		end)
+		btn.attrs.Tooltip = row[3] or ""
+		children[#children + 1] = btn
 	end
 	local nH = #rows * nRow + 4
 	local x, y = self:ScreenPos(wndFrom)
@@ -402,6 +404,15 @@ function P:ShowList(wndFrom, names, fn)
 	self:ShowPopup(wndFrom, rows)
 end
 
+-- The key bound to a Menu entry's binding (its second parameter, as the stock menu reads it), or nil when it has
+-- none or it is unbound.
+function P.Key(strBinding)
+	if type(strBinding) ~= "string" or strBinding == "" then return nil end
+	local strKey = GameLib.GetKeyBinding(strBinding)
+	if not strKey or strKey == "" or strKey == Apollo.GetString("HUDAlert_Unbound") then return nil end
+	return strKey
+end
+
 function P:ShowMenu(wndFrom)
 	local names = {}
 	for strName in pairs(self.menu) do names[#names + 1] = strName end
@@ -411,7 +422,8 @@ function P:ShowMenu(wndFrom)
 		local entry, alert = self.menu[strName], self.alerts[strName]
 		local strLabel = strName
 		if alert and alert[1] and (alert[3] or 0) > 0 then strLabel = strLabel .. " (" .. alert[3] .. ")" end
-		rows[#rows + 1] = { strLabel, function() Event_FireGenericEvent(entry[1]) end }
+		local strKey = P.Key(entry[2])
+		rows[#rows + 1] = { strLabel, function() Event_FireGenericEvent(entry[1]) end, strKey and string.format(L.MenuKey, strKey) }
 	end
 	rows[#rows + 1] = { L.MenuOptions, function() InvokeOptionsScreen() end }
 	rows[#rows + 1] = { L.MenuStore, function() GameLib.OpenStore() end }

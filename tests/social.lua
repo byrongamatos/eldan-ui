@@ -462,6 +462,31 @@ local nClick = 0
 P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Left)
 P.Click({ click = function() nClick = nClick + 1 end }, nil, GameLib.CodeEnumInputMouse.Right)
 assert(nClick == 1, "a data text with no window: left click as before, right click nothing")
+-- The Menu: every entry shows its key on hover (its binding, the entry's second parameter); none when unbound or
+-- without a binding (Dwight's check: hovering Social showed no key).
+STR.HUDAlert_Unbound = "<Unbound>"
+local keyBinding = GameLib.GetKeyBinding
+GameLib.GetKeyBinding = function(s) return ({ Social = "O", ToggleBags = "B" })[s] or "<Unbound>" end
+Apollo.GetDisplaySize = Apollo.GetDisplaySize or function() return { nWidth = 1920, nHeight = 1080 } end
+P.Build = function() end -- only the Menu here: no panels or bars
+P:OnLoad()
+P.menu = {}
+P:OnNewAddon("Social", { "ToggleSocialWindow", "Social", "icon" })
+P:OnNewAddon("Bags", { "ToggleBags", "ToggleBags", "icon" })
+P:OnNewAddon("Map", { "ToggleMap", "ToggleMap", "icon" })
+P:OnNewAddon("Mail", { "ToggleMail", "", "icon" })
+local from = { GetAnchorOffsets = function() return 10, 900 end, GetAnchorPoints = function() return 0, 0 end, GetParent = function() return nil end }
+P.popup = nil
+P:ShowMenu(from)
+local tips = {}
+for i = 1, 6 do
+	local row = G.Find(P.popup, "Row" .. i)
+	tips[G.Find(row, "Label").node.Text] = row.node.Tooltip
+end
+assert(tips.Social == "Key: O" and tips.Bags == "Key: B", "a bound entry shows its key: " .. tostring(tips.Social) .. ", " .. tostring(tips.Bags))
+assert(tips.Map == "" and tips.Mail == "", "unbound, or no binding: no key (" .. tostring(tips.Map) .. ", " .. tostring(tips.Mail) .. ")")
+P:ClosePopup()
+GameLib.GetKeyBinding = keyBinding
 
 G.Create, E.RegisterMover, Apollo.GetString, Apollo.LoadForm = create, registerMover, getString, loadForm
 print("social tests passed")
