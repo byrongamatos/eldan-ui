@@ -58,6 +58,9 @@ local function Guild(e, name) return { GetType = function() return e end, GetNam
 local guilds, house = {}, false
 GuildLib = { GuildType_Guild = 1, GuildType_Circle = 2, GuildType_Community = 7, GetGuilds = function() return guilds end }
 HousingLib = { IsResidenceOwner = function() return house end }
+local timers = {}
+ApolloTimer = { Create = function(n, _, fn, h) timers[#timers + 1] = { n = n, fn = fn, h = h } return {} end }
+local function RunTimers() local t = timers timers = {} for _, x in ipairs(t) do x.h[x.fn](x.h) end end
 local registerMover = E.RegisterMover
 local movers = {}
 E.RegisterMover = function(_, k, _, _, d) movers[k] = d end
@@ -184,6 +187,28 @@ S:ShowTab("Requests")
 assert(Called("AccountInviteMarkSeen")[2] == 8 and #Rows() == 2, "account request seen and listed")
 S.rows[2].buttons[1][2]()
 assert(Called("AccountInviteRespond")[2] == 8 and Called("AccountInviteRespond")[3] == true, "account Accept")
+-- The client's list lags its events: Decline, then FriendshipInviteRemoved while the invite is still listed; a moment
+-- later the list is right and the row goes (Dwight's check: 1 entry at the event, 0 after 0.2 s).
+local fresh = invites
+invites = { invites[1] }
+S:ShowTab("Requests")
+local nRows = #Rows()
+timers = {}
+S.rows[1].buttons[3][2]()
+assert(calls[#calls - 1][1] == "RespondToInvite" and calls[#calls - 1][3] == FriendshipLib.FriendshipResponse_Decline, "Decline answers Decline")
+S[registered.FriendshipInviteRemoved](S)
+assert(#Rows() == nRows, "at the event the client still lists it")
+invites = {}
+RunTimers()
+assert(#Rows() == nRows - 1, "a moment later: drawn again without it (" .. #Rows() .. " rows)")
+-- The same after every list event: the account Accept (FriendshipAccountInviteRemoved), Remove Friend (FriendshipRemove)
+-- and Remove Account Friend (FriendshipAccountFriendRemoved).
+for _, ev in ipairs({ "FriendshipAccountInviteRemoved", "FriendshipRemove", "FriendshipAccountFriendRemoved" }) do
+	timers = {}
+	S[registered[ev]](S)
+	assert(#timers == 1 and timers[1].fn == "Fill" and timers[1].n <= 1, ev .. ": drawn again a moment later")
+end
+invites = fresh
 
 -- A new request: a line in chat, the alert; with the setting, the window opens on Requests.
 S.wnd:Close()

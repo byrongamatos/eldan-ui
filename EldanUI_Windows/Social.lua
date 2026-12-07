@@ -312,11 +312,11 @@ function S:Rows(tab)
 	if tab == "Friends" then return S.FriendRows(P.GetList(), Cfg().offline, self.zones) end
 	if tab == "Account" then return S.AccountRows(P.GetAccountList(), Cfg().offline) end
 	if tab == "Who" then return self.who or {} end
-	if tab == "Ignored" then return S.IgnoredRows(P.GetList(), function(id, e) P.Remove(id, e) end) end
+	if tab == "Ignored" then return S.IgnoredRows(P.GetList(), function(id, e) P.Remove(id, e) self:Refresh() end) end
 	if tab == "Requests" then
 		return S.RequestRows(P.GetInviteList(), P.GetAccountInviteList(),
-			function(id, e) P.RespondToInvite(id, e) self:Seen(id) end,
-			function(id, b) P.AccountInviteRespond(id, b) self:Seen(id, true) end)
+			function(id, e) P.RespondToInvite(id, e) self:Seen(id) self:Refresh() end,
+			function(id, b) P.AccountInviteRespond(id, b) self:Seen(id, true) self:Refresh() end)
 	end
 	return {}
 end
@@ -503,7 +503,12 @@ function S:Alert()
 	Event_FireGenericEvent("InterfaceMenuList_AlertAddOn", L.SocTitle, { n > 0, nil, n })
 end
 
-function S:Refresh() self:Fill() end
+-- The client's lists lag its events: when FriendshipInviteRemoved fires the invite is still listed, and 0.2 s later it
+-- is gone. Every change is drawn now and again a moment later.
+function S:Refresh()
+	self:Fill()
+	self.timerFill = ApolloTimer.Create(0.5, false, "Fill", self)
+end
 
 function S:OnFriendshipUpdateOnline(id)
 	local f = FriendshipLib.GetById(id)
@@ -528,7 +533,7 @@ function S:OnEventGeneric_ConfirmRemoveAccountFriend(nId)
 	local function Close() if self.wndConfirm and self.wndConfirm:IsValid() then self.wndConfirm:Close() end end
 	local spec = G.Window("EldanSocialConfirm", { 0.5, 0.5, 0.5, 0.5, -150, -165, 150, -75 }, theme, {
 		G.Text("Question", { 0, 0, 1, 0, 10, 8, -10, 46 }, string.format(L.SocRemoveAccount, strName), { center = true, wrap = true, color = theme.text }),
-		G.Button("Yes", { 0.5, 1, 0.5, 1, -130, -34, -10, -10 }, L.SocYes, theme, function() FriendshipLib.AccountRemove(nId) Close() end),
+		G.Button("Yes", { 0.5, 1, 0.5, 1, -130, -34, -10, -10 }, L.SocYes, theme, function() FriendshipLib.AccountRemove(nId) Close() self:Refresh() end),
 		G.Button("No", { 0.5, 1, 0.5, 1, 10, -34, 130, -10 }, L.SocNo, theme, Close),
 	}, { Escapable = true, Moveable = true })
 	spec.on = { WindowClosed = function(wnd, wndControl) if wnd == wndControl then wnd:Destroy() end end }
