@@ -38,7 +38,7 @@ local STRINGS = {
 
 local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
 -- The stock Guild, Circle, Neighbors and Community panes are laid out for a wider frame (about 880 px inside): the
--- window widens to this while one shows, and goes back to WIDTH on our own tabs.
+-- window widens to this while one shows (Default, OnScreen), and goes back to WIDTH on our own tabs.
 -- ponytail: one width for every stock pane, measured from a frame that hosts them; read each pane's own size if one
 -- ever needs more.
 local WIDE = 900
@@ -203,7 +203,23 @@ end
 
 -- Build --------------------------------------------------------------------------------------------------------------
 
-local function Default() return { 0.5, 0.5, 0.5, 0.5, -WIDTH - 60, -HEIGHT / 2, -60, HEIGHT / 2 } end
+-- The default place; its width is the window's current one (WIDE while a stock pane shows), so Move mode's handle and
+-- a saved place (the mover keeps its top left and takes the size from here) follow the widen.
+local function Default()
+	local w = S.wide and WIDE or WIDTH
+	return { 0.5, 0.5, 0.5, 0.5, -WIDTH - 60, -HEIGHT / 2, -WIDTH - 60 + w, HEIGHT / 2 }
+end
+
+-- Widened, the window may run off the right of the screen: it moves left until it fits (no further than the left
+-- edge). Not saved: back to our own tabs, the mover puts it where the player left it.
+function S:OnScreen()
+	local wnd = self.wnd
+	local l, t, r, b = wnd:GetAnchorOffsets()
+	local pl, _, pr = wnd:GetAnchorPoints()
+	local nW = Apollo.GetDisplaySize().nWidth
+	local over = math.min(r + pr * nW - nW, l + pl * nW)
+	if over > 0 then wnd:SetAnchorOffsets(l - over, t, r - over, b) end
+end
 
 local function Field(name, anchor, label, theme, text, fn)
 	return { name = name, anchor = anchor, attrs = { IgnoreMouse = true }, children = {
@@ -394,9 +410,9 @@ function S:Fill()
 		or (key == "Neighbors" and bHouse)) then
 		self.tab, key = "Friends", nil
 	end
-	local l, t, r, b = wnd:GetAnchorOffsets()
-	local want = key and WIDE or WIDTH
-	if r - l ~= want then wnd:SetAnchorOffsets(l, t, l + want, b) end
+	self.wide = key ~= nil
+	E:ApplyMover("social")
+	if self.wide then self:OnScreen() end
 	for k in pairs(HOSTED) do G.Find(wnd, "Pane" .. k):Show(k == key, true) end
 	G.Find(wnd, "List"):Show(not key, true)
 	G.Find(wnd, "Footer"):Show(not key and self.tab ~= "Who", true)

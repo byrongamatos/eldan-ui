@@ -61,18 +61,27 @@ HousingLib = { IsResidenceOwner = function() return house end }
 local timers = {}
 ApolloTimer = { Create = function(n, _, fn, h) timers[#timers + 1] = { n = n, fn = fn, h = h } return {} end }
 local function RunTimers() local t = timers timers = {} for _, x in ipairs(t) do x.h[x.fn](x.h) end end
-local registerMover = E.RegisterMover
+local registerMover, applyMover, moverAnchor = E.RegisterMover, E.ApplyMover, E.MoverAnchor
+-- The real movers (EldanUI/Movers.lua: the saved place, the default's size), with the profile's table.
+if not E.ApplyMover then dofile("EldanUI/Movers.lua") end
+local realRegister = E.RegisterMover
+E.db.profile.movers = E.db.profile.movers or {}
 local movers = {}
-E.RegisterMover = function(_, k, _, _, d) movers[k] = d end
+E.RegisterMover = function(self, k, w, l, d) movers[k] = d return realRegister(self, k, w, l, d) end
+local display = { nWidth = 1920, nHeight = 1080 }
+local getDisplaySize = Apollo.GetDisplaySize
+Apollo.GetDisplaySize = function() return display end
 E.db.profile.windows.social = { lines = true, sound = true, offline = true, openOnInvite = false }
 
 -- Every build of the window records what is shown and written in it.
 local function Hook(w)
 	w.IsVisible = function(self) return self.shown end
 	w.Close = function(self) self.shown = false end
-	w.offsets = { -520, -260, -60, 260 }
+	w.offsets, w.points = { -520, -260, -60, 260 }, { 0.5, 0.5, 0.5, 0.5 }
 	w.GetAnchorOffsets = function(self) return unpack(self.offsets) end
 	w.SetAnchorOffsets = function(self, l, t, r, b) self.offsets = { l, t, r, b } end
+	w.GetAnchorPoints = function(self) return unpack(self.points) end
+	w.SetAnchorPoints = function(self, a, b, c, d) self.points = { a, b, c, d } end
 	local function Rec(x)
 		x.shown = false
 		x.Show = function(self, b) self.shown = b end
@@ -335,12 +344,32 @@ local init = Fired("GenericEvent_InitializeGuild")
 assert(S.tab == "Guild" and init and init[2] == F("PaneGuild") and init[3] == guild, "the Guild tab: the stock pane in ours, with the guild")
 assert(F("PaneGuild").shown and not F("List").shown and not F("Footer").shown and not F("PaneCircle").shown, "only the pane shows")
 -- The stock panes are laid out for about 880 px: the window widens while one shows, from where it stands, and goes
--- back on our own tabs (Dwight's check: the Guild Info news column and the Roster's Class column were cut off).
+-- back on our own tabs (a client check: the Guild Info news column and the Roster's Class column were cut off).
 local o = S.wnd.offsets
 assert(o[3] - o[1] == 900 and o[1] == -520, "a stock pane: 900 px wide, the left edge kept (" .. (o[3] - o[1]) .. ")")
+-- Move mode: the handle is the frame's width now, and moving it keeps that width.
+local ma = E:MoverAnchor("social")
+assert(ma[7] - ma[5] == 900, "the mover's handle is 900 wide while a stock pane shows")
+E.db.profile.movers.social = { 0.5, 0.5, 0.5, 0.5, -400, -260, 60, 260 } -- dragged by the handle
+E:ApplyMover("social")
+o = S.wnd.offsets
+assert(o[1] == -400 and o[3] - o[1] == 900, "dragged: still 900 wide (" .. (o[3] - o[1]) .. ")")
 S:ShowTab("Friends")
 o = S.wnd.offsets
-assert(o[3] - o[1] == 460 and o[1] == -520, "our own tab: back to 460 px (" .. (o[3] - o[1]) .. ")")
+assert(o[3] - o[1] == 460 and o[1] == -400, "our own tab: back to 460 px at its place (" .. (o[3] - o[1]) .. ")")
+-- Placed at the right of a 1920 px screen (left edge at 1460): widened, it moves left to fit; back, it returns.
+E.db.profile.movers.social = { 0.5, 0.5, 0.5, 0.5, 500, -260, 960, 260 }
+S:ShowTab("Guild")
+o = S.wnd.offsets
+assert(o[3] == 960 and o[1] == 60, "widened at the screen's right: right edge on the screen's (" .. o[1] .. ", " .. o[3] .. ")")
+S:ShowTab("Friends")
+o = S.wnd.offsets
+assert(o[1] == 500 and o[3] == 960, "back on Friends: where the player put it")
+display = { nWidth = 800, nHeight = 600 } -- a screen narrower than the frame: no further than its left edge
+S:ShowTab("Guild")
+assert(S.wnd.offsets[1] == -400, "never past the screen's left edge (" .. S.wnd.offsets[1] .. ")")
+display = { nWidth = 1920, nHeight = 1080 }
+E.db.profile.movers.social = nil
 S:ShowTab("Guild")
 S:ShowTab("Guild")
 S:Refresh()
@@ -495,5 +524,6 @@ assert(tips.Map == "" and tips.Mail == "", "unbound, or no binding: no key (" ..
 P:ClosePopup()
 GameLib.GetKeyBinding = keyBinding
 
-G.Create, E.RegisterMover, Apollo.GetString, Apollo.LoadForm = create, registerMover, getString, loadForm
+G.Create, E.RegisterMover, Apollo.GetString, Apollo.LoadForm, Apollo.GetDisplaySize = create, registerMover, getString, loadForm, getDisplaySize
+E.ApplyMover, E.MoverAnchor = applyMover, moverAnchor
 print("social tests passed")
