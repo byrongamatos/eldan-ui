@@ -117,6 +117,27 @@ assert(LU.wnd.shown and F("Title").text == "Level 10" and F("Stats").text:find("
 E.slash.levelup("dump")
 assert(printed[#printed]:find("strHeader=AMP point", 1, true) and printed[#printed]:find("tAction={strEvent:LevelUpUnlock_AMPPoint}", 1, true), "dump: " .. printed[#printed])
 
+-- The Menu entry opens the browser.
+assert(fired[1] == "InterfaceMenuList_NewAddOn", "listed in the Menu at load")
+LU:Hide()
+LU:OnEldanLevelUp_Toggle()
+assert(LU.wnd.shown and F("Sub").text == "Unlocked at level 10", "the Menu entry opens the browser")
+LU:Hide()
+
+-- Once at login: the unseen unlocks, then marked seen; not again.
+GameLib.GetPendingLevelUpUnlocks = function() return { { nLevel = 6, strHeader = "Gloves", strDescription = "Gear slot", nId = 9 } } end
+LU.reminded = nil
+viewed = {}
+LU:OnCharacterCreated()
+assert(LU.wnd.shown and F("Sub").text == "Unlocks you have not seen yet" and G.Find(F("Row1"), "Header").text == "Gloves" and not F("Row2").shown, "the reminder")
+assert(viewed[1] == 9, "shown, so seen")
+LU:Hide()
+LU:Remind()
+assert(not LU.wnd.shown, "once")
+LU:Page(1)
+assert(G.Find(F("Row1"), "Header").text == "Nothing new unlocks at this level.", "paging leaves the reminder's list")
+LU:Hide()
+
 -- A painted look: the spark behind the level, still with Animations off.
 dofile("EldanUI/Looks.lua")
 LU.view = nil

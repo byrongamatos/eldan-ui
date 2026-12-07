@@ -1,5 +1,6 @@
 -- Eldan UI level-up window: replaces the stock LevelUpUnlocks (its fanfare, reminders and "what unlocks at level N"
--- browser). On a level (PlayerLevelChange) or a path level (PathLevelUp) it shows what is new: the abilities that
+-- browser). It lists itself in the Menu ("Level unlocks", the browser) and, once at login, shows the unlocks not
+-- seen yet. On a level (PlayerLevelChange) or a path level (PathLevelUp) it shows what is new: the abilities that
 -- open at that level (icons with their tooltips), the points to spend, the stat gains, and the level's unlocks (gear
 -- and costume slots, tiers, AMPs, zones, features). Clicking an unlock does what the stock one did: fires its event
 -- (the Action Set Builder, the map...) and marks it seen. The arrows page through the other levels' unlocks, so the
@@ -18,7 +19,7 @@ local STRINGS = {
 	LvlBrowse = "Unlocked at level %d", LvlNothing = "Nothing new unlocks at this level.",
 	LvlAbilities = "New abilities", LvlPoints = "Tier points: %d", LvlAmp = "AMP points: %d", LvlAttr = "Attribute points: %d",
 	LvlHealth = "Max health +%d", LvlAssault = "Assault power +%d", LvlSupport = "Support power +%d",
-	LvlBuilder = "Action Set Builder", LvlClose = "Close",
+	LvlBuilder = "Action Set Builder", LvlClose = "Close", LvlMenu = "Level unlocks", LvlUnseen = "Unlocks you have not seen yet",
 }
 
 local WIN_W, HEAD, ICON, ABILS, ROW, ROWS, PAD = 440, 26, 36, 9, 34, 6, 8
@@ -31,9 +32,13 @@ local function Cfg() return E.db.profile.windows.levelup end
 -- The level's unlocks, read whatever the client names their fields (only nLevel and strDescription are seen in use).
 -- ponytail: field names guessed past those two; /eui levelup dump shows the real ones at the client check.
 function LU.Unlocks(nLevel, eSystem)
-	local out = {}
 	local ok, list = pcall(GameLib.GetUnlocksForLevel, nLevel, eSystem)
-	for _, u in ipairs(ok and list or {}) do
+	return LU.Map(ok and list)
+end
+
+function LU.Map(list)
+	local out = {}
+	for _, u in ipairs(list or {}) do
 		local action = type(u.tAction) == "table" and u.tAction or {}
 		out[#out + 1] = {
 			header = u.strHeader or u.strTitle or u.strName or u.strDescription or "",
@@ -152,7 +157,7 @@ end
 function LU:Draw()
 	local v, wnd = self.view, self.wnd
 	local path = v.kind == "path"
-	v.unlocks = LU.Unlocks(v.level, v.system)
+	v.unlocks = v.list or LU.Unlocks(v.level, v.system)
 	v.abilities = LU.Abilities(v.level, path and Spell.CodeEnumSpellTag.Path or nil)
 	G.Find(wnd, "Title"):SetText(string.format(path and L.LvlPathTitle or L.LvlTitle, v.level))
 	G.Find(wnd, "Sub"):SetText(v.sub or string.format(L.LvlBrowse, v.level))
@@ -257,12 +262,30 @@ function LU:OnPathLevelUp(nLevel, strMessage)
 	self:Show({ kind = "path", level = nLevel, sub = strMessage ~= "" and strMessage or nil })
 end
 
--- What the stock window's menu entry and key sent.
+-- Once at login: the unlocks not seen yet, if any; shown here, they count as seen (the stock reminder's job).
+function LU:Remind()
+	if self.reminded or not GameLib.GetPlayerUnit() then return end
+	self.reminded = true
+	local ok, raw = pcall(GameLib.GetPendingLevelUpUnlocks)
+	local list = LU.Map(ok and raw)
+	if not Cfg().enabled or #list == 0 then return end
+	self:Show({ kind = "level", level = GameLib.GetPlayerLevel() or 1, sub = L.LvlUnseen, list = list })
+	for _, u in ipairs(list) do if u.id then GameLib.MarkLevelUpUnlockViewed(u.id, true) end end
+end
+LU.OnCharacterCreated = LU.Remind
+
+-- Our entry in the Menu: the browser.
+function LU:OnInterfaceMenuListHasLoaded()
+	Event_FireGenericEvent("InterfaceMenuList_NewAddOn", L.LvlMenu, { "EldanLevelUp_Toggle", "", "" })
+end
+
+-- What the stock window's menu entry and key sent, and our Menu entry.
 function LU:OnToggleLevelUpUnlockWindow()
 	if self.wnd:IsVisible() then return self:Hide() end
 	self:Show({ kind = "level", level = GameLib.GetPlayerLevel() or 1, browse = true })
 end
 LU.OnToggleLevelUpUnlocks = LU.OnToggleLevelUpUnlockWindow
+LU.OnEldanLevelUp_Toggle = LU.OnToggleLevelUpUnlockWindow
 
 function LU:Slash(strRest)
 	if strRest == "test" then
@@ -308,7 +331,10 @@ function LU:OnLoad(e)
 	E:On("ThemeChanged", function() self:Build() end)
 	E:On("ProfileChanged", function() self:Build() end)
 	E.slash.levelup = function(s) self:Slash(s) end
-	for _, ev in ipairs({ "PlayerLevelChange", "PathLevelUp", "ToggleLevelUpUnlockWindow", "ToggleLevelUpUnlocks" }) do
+	for _, ev in ipairs({ "PlayerLevelChange", "PathLevelUp", "ToggleLevelUpUnlockWindow", "ToggleLevelUpUnlocks", "EldanLevelUp_Toggle",
+		"CharacterCreated", "InterfaceMenuListHasLoaded" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
+	self:OnInterfaceMenuListHasLoaded()
+	self:Remind()
 end
