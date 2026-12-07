@@ -97,11 +97,12 @@ function S.FriendRows(list, bOffline, zones)
 end
 
 -- Account friends: the light follows their presence; online, the characters they play are listed under the name.
+-- Invisible shows as offline (grey, no characters), as players expect from the stock list.
 function S.AccountRows(list, bOffline)
 	local P = FriendshipLib
 	local rows = {}
 	for _, f in ipairs(list or {}) do
-		local on = f.fLastOnline == 0
+		local on = f.fLastOnline == 0 and f.nPresenceState ~= P.AccountPresenceState_Invisible
 		if bOffline or on then
 			local chars = {}
 			for _, c in ipairs(f.arCharacters or {}) do

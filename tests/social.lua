@@ -122,6 +122,13 @@ assert(S.FriendRows(list, true, S.zones)[1].info == "Wilderrun", "the zone from 
 local acc = S.AccountRows(FriendshipLib.GetAccountList(), true)
 assert(acc[1].name == "Ada#1" and acc[1].info == "Adah (50) Illium" and acc[1].account, "an account friend's characters under the name")
 assert(acc[1].light == "ffe0a030" and acc[2].light == "ffe04848" and acc[3].light == "ff6e6e6e" and acc[3].info == "12 days ago", "lights: away amber, busy red, offline grey")
+-- Invisible (nPresenceState 3, fLastOnline 0, a character: what the client sends) shows as offline: grey, no character,
+-- and hidden with offline friends off.
+local ghost = { nId = 24, strCharacterName = "Gil#5", fLastOnline = 0, nPresenceState = FriendshipLib.AccountPresenceState_Invisible,
+	arCharacters = { { strCharacterName = "Gilly", nLevel = 50, strWorldZone = "Thayd" } } }
+local inv = S.AccountRows({ ghost }, true)
+assert(#inv == 1 and not inv[1].online and inv[1].light == "ff6e6e6e" and not inv[1].info:find("Gilly", 1, true), "invisible: offline, grey, no character")
+assert(#S.AccountRows({ ghost }, false) == 0, "invisible: hidden with offline friends off")
 
 -- Ignored: ignores and rivals, each marked; Remove removes that type.
 local ign = S.IgnoredRows(list, function(id, e) calls[#calls + 1] = { "Remove", id, e } end)
