@@ -1,6 +1,7 @@
 -- The communicator (EldanUI_Windows/Communicator.lua) against the guide test's stub client (run after
 -- tests/guide_window.lua): talking heads queue and type out, a call rings, is answered, opens a comm dialog with its
--- rewards, is missed and then pending, and the calls pending list calls and ignores.
+-- rewards and answers (the stock Dialog stays shut), is missed and then pending, the calls pending list calls and
+-- ignores, and a world change drops the queued talking heads.
 local E, G = EldanUI_Shared, EldanUI_Shared.Gui
 local fired, called, chat = {}, {}, {}
 local function Did(s) return called[s] or 0 end
@@ -12,19 +13,30 @@ Creature_GetName = function(id) return "Caller" .. id end
 local function Q(id, state) return { id = id, state = state, GetId = function(self) return self.id end, GetState = function(self) return self.state end,
 	GetTitle = function(self) return "Quest " .. self.id end, ToggleIgnored = function(self) self.state = 9 end } end
 local callbacks = {}
-Quest = { QuestState_Achieved = 2, QuestState_Mentioned = 5, Quest2RewardType_Item = 1, GetCallbackList = function() return callbacks end }
+Quest = { QuestState_Achieved = 2, QuestState_Mentioned = 5, Quest2RewardType_Item = 1, Quest2RewardType_Reputation = 2, Quest2RewardType_Money = 3,
+	GetCallbackList = function() return callbacks end }
+Money = { new = function(e) return { SetAmount = function(self, n) self.n = n end, GetMoneyString = function(self) return self.n .. "c" end } end }
 local function Lib(name) return function(...) called[name] = (called[name] or 0) + 1 end end
 CommunicatorLib = { CallbackLastContact = Lib("Callback"), IgnoreCallback = Lib("Ignore"), QueueNextCall = Lib("Next"), CallContact = Lib("CallContact"),
 	GetPathMissionDelivered = function(id) return id == 99 end, GetMessageLayoutForSpam = function() return { fDuration = 5 } end,
 	PlaySpamVO = function() return false end }
 local item = function(n) return { GetIcon = function() return "Icon" .. n end } end
 local npcText = { GetText = function() return "Help us, cadet!" end, HasVO = function() return true end, PlayVO = Lib("VO") }
+local function Resp(text, idReward) return { GetText = function() return text end, GetRewardId = function() return idReward end, Select = Lib(text) } end
+local responses = { Resp("Accept", 0), Resp("Goodbye", 0) }
+local commCreature = 7
 DialogSys = { DialogState_Inactive = 0, DialogState_QuestAccept = 2, DialogState_QuestComplete = 3, End = Lib("End"),
-	GetCommCreatureId = function() return 7 end, GetResponses = function() return { 1 } end, GetNPCText = function() return npcText end,
-	GetViewableQuest = function() return { GetRewardData = function() return {
-		arFixedRewards = { { eType = 1, itemReward = item(1) }, { eType = 2 } }, arRewardChoices = { { eType = 1, itemReward = item(2) } } } end } end }
+	GetCommCreatureId = function() return commCreature end, GetResponses = function() return responses end, GetNPCText = function() return npcText end,
+	GetViewableQuest = function() return { CalcRewardXP = function() return 1200 end, GetRewardData = function() return {
+		arFixedRewards = { { eType = 1, itemReward = item(1) }, { eType = 2, nAmount = 250, strFactionName = "Exiles" }, { eType = 3, nAmount = 4500 } },
+		arRewardChoices = { { eType = 1, itemReward = item(2) } } } end } end }
+-- The stock Dialog addon: counts the times it would draw, and its response window.
+local stockDraws = 0
+local stock = { wndPlayer = { IsValid = function() return true end, Show = function(self, b) self.shown = b end } }
+stock.OnDialog_ShowState = function() stockDraws = stockDraws + 1 end
+Apollo.GetAddon = function(s) return s == "Dialog" and stock or nil end
 E.db.profile.windows = { comm = { typing = 80 } }
-for _, lib in ipairs({ "CommunicatorLib", "DialogSys", "Quest" }) do package.loaded[lib] = true end
+for _, lib in ipairs({ "CommunicatorLib", "DialogSys", "Quest", "Money" }) do package.loaded[lib] = true end
 EldanUI_Windows = { parts = {} }
 dofile("EldanUI_Windows/Communicator.lua")
 local C = EldanUI_Windows.parts[1]
@@ -36,7 +48,14 @@ local function Hook()
 	for _, w in ipairs({ C.wndBar, C.wndWin }) do w.Show = function(self, b) self.shown = b end end
 	C.wndBar.GetAnchorPoints = function() return 1, 1, 1, 1 end
 	C.wndBar.GetAnchorOffsets = function() return -300, -100, -8, -76 end
+	C.wndWin.GetAnchorOffsets = function() return -260, 110, 260, 278 end
+	C.wndWin.SetAnchorOffsets = function(self, l, t, r, b) self.height = b - t end
 	for i = 1, 8 do G.Find(C.wndWin, "Reward" .. i).Show = function(self, b) self.shown = b end end
+	for i = 1, 6 do
+		local btn = G.Find(C.wndWin, "Reply" .. i)
+		btn.Show = function(self, b) self.shown = b end
+		G.Find(btn, "Label").SetText = function(self, t) self.text = t end
+	end
 	return text
 end
 local text = Hook()
@@ -69,8 +88,23 @@ assert(Did("Callback") == 1, "answer rings the caller back")
 C:OnDialog_ShowState(DialogSys.DialogState_QuestAccept, Q(500, 1))
 assert(C.state == "dialog" and not C.wndBar.shown and Did("VO") == 1, "the dialog shows in the window")
 assert(#C.rewards == 2 and G.Find(C.wndWin, "Reward2").shown and not G.Find(C.wndWin, "Reward3").shown, "fixed and choice items")
+assert(C.msg.gains == "1200 XP   +250 Exiles   4500c", "XP, reputation and money: " .. C.msg.gains)
+assert(G.Find(C.wndWin, "Reply2").shown and not G.Find(C.wndWin, "Reply3").shown and C.wndWin.height == 168 + 2 * 26 + 6, "two answers, window taller")
+assert(stock.wndPlayer.shown == false, "the stock Dialog's window is shut")
+stock:OnDialog_ShowState()
+assert(stockDraws == 0, "the stock Dialog skips a call")
+commCreature = nil stock:OnDialog_ShowState() commCreature = 7
+assert(stockDraws == 1, "but draws a face-to-face talk")
+C:Reply(1)
+assert(Did("Accept") == 1, "an answer is sent at once")
+responses = { Resp("Sword", 5), Resp("Shield", 6) }
 C:OnDialog_ShowState(DialogSys.DialogState_QuestComplete, Q(500, 1))
 assert(#C.rewards == 1, "no choices when handing in")
+C:Reply(1)
+assert(Did("Sword") == 0 and G.Find(G.Find(C.wndWin, "Reply1"), "Label").text == "Take: Sword", "a reward choice is picked first")
+C:Reply(2) C:Reply(2)
+assert(Did("Shield") == 1 and Did("Sword") == 0, "then sent")
+responses = { Resp("Goodbye", 0) }
 C:OnCommunicator_ShowSpamMsg(4, 4, "later", false)
 assert(C.state == "dialog", "a talking head waits for the dialog")
 C:Ignore()
@@ -97,4 +131,10 @@ assert(C.state == nil and not C.wndList, "ignored: nothing pending")
 C:OnCommunicator_ShowQuestMsg(13, 9, Q(602, 1))
 C:Ignore()
 assert(Did("Ignore") == 1 and C.state == nil, "ignore declines")
+
+-- A world change drops the talking heads still waiting.
+C:OnCommunicator_ShowSpamMsg(5, 5, "one", false)
+C:OnCommunicator_ShowSpamMsg(6, 6, "two", false)
+C:OnChangeWorld()
+assert(C.state == nil and #C.spam == 0, "world change clears the queue")
 print("communicator tests passed")

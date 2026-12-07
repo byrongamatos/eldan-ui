@@ -1,15 +1,18 @@
 -- Eldan UI communicator: our Datachron (the call bar) and CommDisplay (the window callers talk in). Replaces Datachron
--- and CommDisplay. The player's answers to a comm call (accept, complete, goodbye) stay in the stock Dialog window.
+-- and CommDisplay. A comm call's answers (accept, complete, goodbye...) are buttons in our window; the stock Dialog
+-- window keeps face-to-face talks only (it is told to stay shut while a call is on).
 --
 -- The call bar shows only when there is a call: incoming (Answer rings the caller back, Ignore declines), missed, or
 -- calls pending (the quests a missed or ignored call left Mentioned; click the bar for the list, each with Call and
 -- Ignore). The window shows talking heads (queued, each for its own time, also posted to chat) and comm dialogs:
--- the caller's portrait talking, their name, the text typed out, the quest's item rewards. It fades out at the end.
+-- the caller's portrait talking, their name, the text typed out, the quest's rewards and your answers. It fades out
+-- at the end. A world change drops the talking heads still queued.
 -- Fires DatachronCallIncoming, DatachronCallMissed and DatachronCallCleared as the stock bar did (HUDAlerts' pulse).
 
 require "CommunicatorLib"
 require "DialogSys"
 require "Quest"
+require "Money"
 
 local W = EldanUI_Windows
 local C = { key = "comm", defaults = { typing = 80 } }
@@ -20,10 +23,11 @@ local STRINGS = {
 	WindowsComm = "Communicator", CommBar = "Datachron", CommWindow = "Communicator", CommMissed = "Missed call",
 	CommPending = "Calls pending", CommAnswer = "Answer", CommIgnore = "Ignore", CommCall = "Call", CommQueued = "+%d",
 	CommCalls = "Calls", CommTyping = "Typing speed (characters a second; 0: all at once)",
-	CommBarTip = "Click: the calls you missed or ignored.",
+	CommBarTip = "Click: the calls you missed or ignored.", CommTake = "Take: %s", CommXP = "%d XP", CommRep = "+%d %s",
+	CommTradeXP = "+%d %s XP",
 }
 
-local BAR_H, BAR_W, WIN_W, WIN_H, HEAD, PORTRAIT, ICON, ROW, ROWS = 24, 300, 470, 190, 22, 128, 30, 24, 6
+local BAR_H, BAR_W, WIN_W, BASE, HEAD, PORTRAIT, ICON, ROW, ROWS, REPLIES = 24, 300, 520, 168, 22, 128, 30, 24, 6, 6
 local SPAM_TIME, MISSED_TIME = 9.5, 60
 local COLOR = { incoming = "ff40ff80", missed = "ffff4040" }
 
@@ -90,19 +94,24 @@ function C:Build()
 		G.Button("Close", { 1, 0, 1, 0, -24, 3, -4, HEAD - 3 }, "x", theme, function() self:Ignore() end),
 		{ class = "CostumeWindow", name = "Portrait", anchor = { 0, 0, 0, 0, 8, HEAD + 6, 8 + PORTRAIT, HEAD + 6 + PORTRAIT },
 			attrs = { Camera = "Portrait", Animated = true, IgnoreMouse = true } },
-		{ class = "MLWindow", name = "Text", anchor = { 0, 0, 1, 1, x, HEAD + 6, -8, -ICON - 10 }, attrs = { VScroll = true, IgnoreMouse = false } },
+		{ class = "MLWindow", name = "Text", anchor = { 0, 0, 1, 0, x, HEAD + 6, -8, BASE - ICON - 30 }, attrs = { VScroll = true, IgnoreMouse = false } },
+		G.Text("Gains", { 0, 0, 1, 0, x, BASE - 24, -8, BASE - 4 }, "", { color = theme.textDim }),
 	}
+	for i = 1, REPLIES do
+		local y = BASE + (i - 1) * (ROW + 2)
+		kids[#kids + 1] = G.Button("Reply" .. i, { 0, 0, 1, 0, 8, y, -8, y + ROW }, "", theme, function() self:Reply(i) end)
+	end
 	for i = 1, 8 do
 		local l = x + (i - 1) * (ICON + 4)
-		local icon = { name = "Reward" .. i, anchor = { 0, 1, 0, 1, l, -ICON - 6, l + ICON, -6 }, attrs = { Picture = true, IgnoreMouse = false, BGColor = "ffffffff" } }
+		local icon = { name = "Reward" .. i, anchor = { 0, 0, 0, 0, l, BASE - ICON - 26, l + ICON, BASE - 26 }, attrs = { Picture = true, IgnoreMouse = false, BGColor = "ffffffff" } }
 		icon.on = { GenerateTooltip = function(w, wndControl)
 			local item = self.rewards and self.rewards[i]
 			if w == wndControl and item then Tooltip.GetItemTooltipForm(self, w, item, { bPrimary = true }) end
 		end }
 		kids[#kids + 1] = icon
 	end
-	self.wndWin = G.Create(G.Window("EldanCommWindow", { 0.5, 0, 0.5, 0, -WIN_W / 2, 110, WIN_W / 2, 110 + WIN_H }, theme, kids, nil, { header = HEAD }), nil)
-	E:RegisterMover("communicator", self.wndWin, L.CommWindow, { 0.5, 0, 0.5, 0, -WIN_W / 2, 110, WIN_W / 2, 110 + WIN_H })
+	self.wndWin = G.Create(G.Window("EldanCommWindow", { 0.5, 0, 0.5, 0, -WIN_W / 2, 110, WIN_W / 2, 110 + BASE }, theme, kids, nil, { header = HEAD }), nil)
+	E:RegisterMover("communicator", self.wndWin, L.CommWindow, { 0.5, 0, 0.5, 0, -WIN_W / 2, 110, WIN_W / 2, 110 + BASE })
 	self.wndWin:Show(false, true)
 	self:DrawBar()
 	if self.msg then self:ShowMsg(self.msg) end
@@ -190,9 +199,9 @@ end
 
 -- The window ---------------------------------------------------------------------------------------------------------
 
--- m: { creature, text, rewards (items), vo (bool) }.
+-- m: { creature, text, rewards (items), gains (text), replies (DialogResponses), vo (bool) }.
 function C:ShowMsg(m)
-	self.msg, self.rewards, self.typed = m, m.rewards or {}, 0
+	self.msg, self.rewards, self.replies, self.picked, self.typed = m, m.rewards or {}, m.replies or {}, nil, 0
 	if self.timerFade then self.timerFade:Stop() end
 	if self.timerType then self.timerType:Stop() self.timerType = nil end
 	local wnd = self.wndWin
@@ -208,8 +217,39 @@ function C:ShowMsg(m)
 		icon:Show(item ~= nil)
 		if item then icon:SetSprite(item:GetIcon()) end
 	end
+	G.Find(wnd, "Gains"):SetText(m.gains or "")
+	self:DrawReplies()
+	-- Taller by the answers, from where the window is.
+	local n = math.min(#self.replies, REPLIES)
+	local l, t, r = wnd:GetAnchorOffsets()
+	wnd:SetAnchorOffsets(l, t, r, t + BASE + n * (ROW + 2) + (n > 0 and 6 or 0))
 	self:Type()
 	if self.typed < #m.text then self.timerType = ApolloTimer.Create(0.05, true, "Type", self) end
+end
+
+function C:DrawReplies()
+	for i = 1, REPLIES do
+		local r, btn = self.replies[i], G.Find(self.wndWin, "Reply" .. i)
+		btn:Show(r ~= nil)
+		if r then
+			local picked = self.picked and r:GetRewardId() == self.picked
+			G.Find(btn, "Label"):SetText(picked and string.format(L.CommTake, r:GetText()) or r:GetText())
+			G.Find(btn, "Label"):SetTextColor(picked and E:Theme().accent or E:Theme().text)
+		end
+	end
+end
+
+-- An answer: picked and sent at once, except a reward choice when handing in: the first click picks it ("Take: ..."),
+-- the second sends it.
+function C:Reply(i)
+	local r = self.replies and self.replies[i]
+	if not r then return end
+	local id = r:GetRewardId()
+	if id and id ~= 0 and id ~= self.picked then
+		self.picked = id
+		return self:DrawReplies()
+	end
+	r:Select()
 end
 
 function C:Type()
@@ -296,10 +336,53 @@ function C:OnCommunicator_SpamVOEnded()
 	if self.state == "spam" then self:StopTalking() end
 end
 
--- A comm call's dialog: the caller's text and the quest's item rewards (the choices are made when handing in).
+-- What a quest gives: item rewards (icons) and the rest as one line (XP, money, reputation, tradeskill). The choices
+-- are left out when handing in: they are the answers then.
+-- ponytail: account items and currencies are not shown; add them if a call ever offers one.
+function C.Rewards(q, bChoices)
+	local items, gains = {}, {}
+	local xp = q.CalcRewardXP and q:CalcRewardXP() or 0
+	if xp > 0 then gains[1] = string.format(L.CommXP, xp) end
+	local data = q:GetRewardData() or {}
+	for _, list in ipairs({ data.arFixedRewards or {}, bChoices and data.arRewardChoices or {} }) do
+		for _, r in ipairs(list) do
+			local t = r.eType
+			if t == Quest.Quest2RewardType_Item and r.itemReward then items[#items + 1] = r.itemReward
+			elseif t == Quest.Quest2RewardType_Money then
+				local mon = Money.new(r.eCurrencyType)
+				mon:SetAmount(r.nAmount or 0)
+				gains[#gains + 1] = mon:GetMoneyString()
+			elseif t == Quest.Quest2RewardType_Reputation then gains[#gains + 1] = string.format(L.CommRep, r.nAmount or 0, r.strFactionName or "")
+			elseif t == Quest.Quest2RewardType_TradeSkillXp then gains[#gains + 1] = string.format(L.CommTradeXP, r.nXP or 0, r.strTradeskill or "")
+			elseif t == Quest.Quest2RewardType_GrantTradeskill then gains[#gains + 1] = r.strTradeskill
+			end
+		end
+	end
+	return items, table.concat(gains, "   ")
+end
+
+-- The stock Dialog window stays shut during a call: its handler skips comm dialogs (and, should the client call the
+-- handler it registered rather than the one on the addon, its windows are hidden right after it drew them).
+function C:HushDialog()
+	local d = Apollo.GetAddon("Dialog")
+	if not d then return end
+	if not d.eldanHushed then
+		local fn = d.OnDialog_ShowState
+		d.OnDialog_ShowState = function(dlg, ...)
+			if DialogSys.GetCommCreatureId() then return end
+			return fn(dlg, ...)
+		end
+		d.eldanHushed = true
+	end
+	for _, w in ipairs({ d.wndPlayer, d.wndNpc, d.wndItem }) do if w and w:IsValid() then w:Show(false, true) end end
+end
+
+-- A comm call's dialog: the caller's text, the quest's rewards and the answers.
 function C:OnDialog_ShowState(eState, queCurr)
 	local idCreature = DialogSys.GetCommCreatureId()
 	if not idCreature then return end
+	self:HushDialog()
+	self.timerHush = ApolloTimer.Create(0.05, false, "HushDialog", self)
 	local idQuest = queCurr and queCurr:GetId() or 0
 	local resp = DialogSys.GetResponses(idQuest)
 	if eState == DialogSys.DialogState_Inactive or not resp or #resp == 0 then return self:OnDialog_Close() end
@@ -313,16 +396,10 @@ function C:OnDialog_ShowState(eState, queCurr)
 		vo = cd:HasVO()
 		if vo then cd:PlayVO() end
 	end
-	local items, q = {}, idQuest ~= 0 and DialogSys.GetViewableQuest(idQuest)
-	local data = q and q:GetRewardData() or {}
-	local lists = { data.arFixedRewards }
-	if eState ~= DialogSys.DialogState_QuestComplete then lists[2] = data.arRewardChoices end
-	for _, list in ipairs(lists) do
-		for _, r in ipairs(list) do
-			if r.eType == Quest.Quest2RewardType_Item and r.itemReward then items[#items + 1] = r.itemReward end
-		end
-	end
-	self:ShowMsg({ creature = idCreature, text = text, rewards = items, vo = vo })
+	local q = idQuest ~= 0 and DialogSys.GetViewableQuest(idQuest)
+	local items, gains = {}, ""
+	if q then items, gains = C.Rewards(q, eState ~= DialogSys.DialogState_QuestComplete) end
+	self:ShowMsg({ creature = idCreature, text = text, rewards = items, gains = gains, replies = resp, vo = vo })
 end
 
 function C:OnDialog_Close()
@@ -330,6 +407,11 @@ function C:OnDialog_Close()
 	self:HideMsg()
 	self.state = nil
 	self:Next()
+end
+
+function C:OnChangeWorld()
+	self.spam = {}
+	if self.state == "spam" then self:HideMsg() self.state = nil self:Next() end
 end
 
 function C:OnQuestStateChanged()
@@ -351,7 +433,7 @@ function C:OnLoad(e)
 	E:On("ThemeChanged", function() self:Build() end)
 	E:On("ProfileChanged", function() self:Build() end)
 	for _, ev in ipairs({ "Communicator_ShowQuestMsg", "Communicator_EndIncoming", "Communicator_ShowSpamMsg", "Communicator_SpamVOEnded",
-		"Dialog_ShowState", "Dialog_Close", "QuestStateChanged" }) do
+		"Dialog_ShowState", "Dialog_Close", "QuestStateChanged", "ChangeWorld" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end
 end
