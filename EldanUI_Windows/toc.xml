@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Addon Name="EldanUI_Windows" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI windows: vendor and repair, character sheet, quest log and objective tracker, loot rolls, the communicator and the level-up window.">
+<Addon Name="EldanUI_Windows" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI windows: vendor and repair, character sheet, quest log and objective tracker, loot rolls, the communicator, the level-up window and the social window.">
     <ReplaceAddon Name="Vendor"/>
     <ReplaceAddon Name="Character"/>
     <ReplaceAddon Name="QuestTracker"/>
@@ -9,6 +9,8 @@
     <ReplaceAddon Name="Datachron"/>
     <ReplaceAddon Name="CommDisplay"/>
     <ReplaceAddon Name="LevelUpUnlocks"/>
+    <ReplaceAddon Name="SocialPanel"/>
+    <ReplaceAddon Name="FriendsList"/>
     <Script Name="Windows.lua"/>
     <Script Name="Vendor.lua"/>
     <Script Name="Loot.lua"/>
@@ -16,4 +18,5 @@
     <Script Name="Quests.lua"/>
     <Script Name="Communicator.lua"/>
     <Script Name="LevelUp.lua"/>
+    <Script Name="Social.lua"/>
 </Addon>
