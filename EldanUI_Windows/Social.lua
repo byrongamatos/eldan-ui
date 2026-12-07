@@ -1,6 +1,6 @@
--- Eldan UI social window: replaces the stock Social frame (SocialPanel) and its friends list (FriendsList).
--- Tabs: Friends, Account (account friends and their characters), Requests (friend and account invites), Ignored
--- (ignores and rivals); then Guild, each Circle, Neighbors and Community, where the stock panes (the Guild, Circles,
+-- Eldan UI social window: replaces the stock Social frame (SocialPanel), its friends list (FriendsList) and the
+-- /who window (Who). Tabs: Friends, Account (account friends and their characters), Requests (friend and account
+-- invites), Ignored (ignores and rivals), Who (a search, and /who typed in chat, list here); then Guild, each Circle, Neighbors and Community, where the stock panes (the Guild, Circles,
 -- NeighborList and Communities addons) build themselves inside our frame, as they did inside the stock one. Rows: a status light, the name in class colour, level, zone or how long ago, the note; a
 -- double-click whispers, a right-click opens the client's friend menu (invite, remove, note, report...). The footer
 -- adds friends, rivals, ignores and account friends, and sets your presence, "ignore strangers", your public note
@@ -17,7 +17,8 @@ local STRINGS = {
 	WindowsSocial = "Social", SocTitle = "Social", SocOnline = "%d online", SocMover = "Social",
 	SocFriends = "Friends", SocAccount = "Account", SocRequests = "Requests", SocRequestsN = "Requests (%d)",
 	SocIgnored = "Ignored", SocGuild = "Guild", SocNeighbors = "Neighbors", SocCommunity = "Community",
-	SocNoResidence = "Neighbors need a house of your own.",
+	SocNoResidence = "Neighbors need a house of your own.", SocWho = "Who", SocSearch = "Search",
+	SocWhoEmpty = "Search for players by name, level range (20-30) or zone. Empty: your zone.",
 	SocAddFriend = "Add friend", SocAddRival = "Add rival", SocIgnore = "Ignore", SocAddAccount = "Add by email",
 	SocPresence = "Presence", SocAvailable = "Available", SocAway = "Away", SocBusy = "Busy", SocInvisible = "Invisible",
 	SocStrangers = "Ignore strangers", SocNote = "Note", SocName = "Name",
@@ -34,7 +35,7 @@ local STRINGS = {
 }
 
 local WIDTH, HEIGHT, HEAD, ROW, TOP = 460, 520, 28, 38, 94
-local TABS = { "Friends", "Account", "Requests", "Ignored" }
+local TABS = { "Friends", "Account", "Requests", "Ignored", "Who" }
 -- The tabs hosting a stock pane: the suffix of its GenericEvent_Initialize<X> / GenericEvent_Destroy<X> events.
 local HOSTED = { Guild = "Guild", Circle = "Circles", Neighbors = "Neighbors", Community = "Communities" }
 local CIRCLES = 5
@@ -214,6 +215,11 @@ function S:Build()
 			Field("PublicNote", { 0, 0, 0.55, 0, 0, 82, -4, 106 }, L.SocNote, theme, me.strPublicNote or "", function(s) P.SetPublicNote(Trim(s)) end),
 			Field("DisplayName", { 0.55, 0, 1, 0, 4, 82, 0, 106 }, L.SocName, theme, me.strDisplayName or "", function(s) P.SetPublicDisplayName(Trim(s)) end),
 		} },
+		{ name = "WhoBar", anchor = { 0, 1, 1, 1, 8, -112, -8, -6 }, attrs = { IgnoreMouse = true }, children = {
+			G.Input("WhoEntry", { 0, 0, 1, 0, 0, 0, -90, 24 }, theme, "", { onReturn = function(str) self:Who(str) end }),
+			G.Button("Search", { 1, 0, 1, 0, -86, 0, 0, 24 }, L.SocSearch, theme, function() self:Who(self:WhoEntry():GetText()) end),
+			G.Text("WhoHint", { 0, 0, 1, 0, 0, 30, 0, 70 }, L.SocWhoEmpty, { color = theme.textDim, wrap = true }),
+		} },
 	}
 	local w = (WIDTH - 16) / #TABS
 	for i, tab in ipairs(TABS) do
@@ -245,7 +251,9 @@ end
 -- Rows ---------------------------------------------------------------------------------------------------------------
 
 function S:Row(i, r, theme)
-	local row = G.Button("Row" .. i, { 0, 0, 1, 0, 0, (i - 1) * ROW, -4, i * ROW - 2 }, "", theme, function() end)
+	-- A Who row whispers on a click; the others on a double-click (a click there is for the buttons).
+	local row = G.Button("Row" .. i, { 0, 0, 1, 0, 0, (i - 1) * ROW, -4, i * ROW - 2 }, "", theme,
+		function() if self.tab == "Who" then self:Whisper(r) end end)
 	local nButtons = #(r.buttons or {})
 	local right = nButtons > 0 and -(nButtons * 62 + 4) or -6
 	local kids = {
@@ -268,7 +276,7 @@ function S:Row(i, r, theme)
 		if press then press(w, wndControl, eButton) end
 		if w ~= wndControl then return end
 		if Right(eButton) then self:Menu(w, r)
-		elseif Left(eButton) and bDouble then self:Whisper(r) end
+		elseif Left(eButton) and bDouble and self.tab ~= "Who" then self:Whisper(r) end
 	end
 	return row
 end
@@ -280,6 +288,7 @@ end
 
 function S:Menu(w, r)
 	if self.tab == "Requests" then return end
+	if self.tab == "Who" then return Event_FireGenericEvent("GenericEvent_NewContextMenuPlayerDetailed", w, r.name, nil) end
 	Event_FireGenericEvent("GenericEvent_NewContextMenuFriend", w, r.id)
 end
 
@@ -287,6 +296,7 @@ function S:Rows(tab)
 	local P = FriendshipLib
 	if tab == "Friends" then return S.FriendRows(P.GetList(), Cfg().offline, self.zones) end
 	if tab == "Account" then return S.AccountRows(P.GetAccountList(), Cfg().offline) end
+	if tab == "Who" then return self.who or {} end
 	if tab == "Ignored" then return S.IgnoredRows(P.GetList(), function(id, e) P.Remove(id, e) end) end
 	if tab == "Requests" then
 		return S.RequestRows(P.GetInviteList(), P.GetAccountInviteList(),
@@ -360,7 +370,8 @@ function S:Fill()
 	end
 	for k in pairs(HOSTED) do G.Find(wnd, "Pane" .. k):Show(k == key, true) end
 	G.Find(wnd, "List"):Show(not key, true)
-	G.Find(wnd, "Footer"):Show(not key, true)
+	G.Find(wnd, "Footer"):Show(not key and self.tab ~= "Who", true)
+	G.Find(wnd, "WhoBar"):Show(self.tab == "Who", true)
 	if key then self:Host(key, gs) end
 	local nNew = self:NewRequests()
 	for _, tab in ipairs(TABS) do
@@ -381,7 +392,7 @@ function S:Fill()
 	local rows = self:Rows(self.tab)
 	self.rows = rows
 	for i, r in ipairs(rows) do G.Create(self:Row(i, r, theme), list) end
-	if #rows == 0 then G.Create(G.Text("Empty", { 0, 0, 1, 0, 4, 4, -4, 28 }, L.SocEmpty, { color = theme.textDim }), list) end
+	if #rows == 0 and self.tab ~= "Who" then G.Create(G.Text("Empty", { 0, 0, 1, 0, 4, 4, -4, 28 }, L.SocEmpty, { color = theme.textDim }), list) end
 	list:SetVScrollPos(nScroll)
 end
 
@@ -437,6 +448,29 @@ function S:AddAccount()
 	if not str:find("^[^@%s]+@[^@%s]+%.[^@%s]+$") then return E:Print(string.format(L.SocBadEmail, str)) end
 	FriendshipLib.AccountAddByEmail(str, "")
 	self:Entry():SetText("")
+end
+
+-- Who: the search goes to the server as the /who command (it reads names, level ranges and zones; nothing: your zone).
+function S:WhoEntry() return G.Find(G.Find(self.wnd, "WhoEntry"), "Edit") end
+function S:Who(str)
+	str = Trim(str)
+	ChatSystemLib.Command(str == "" and "/who" or "/who " .. str)
+end
+
+function S.WhoRows(tResults)
+	local rows = {}
+	for _, t in ipairs(tResults or {}) do
+		rows[#rows + 1] = { name = t.strName, class = t.eClassId, level = t.nLevel, info = t.strZone or "",
+			tip = Tip({ { "%s", table.concat({ t.strRace or "", t.strClass or "", t.strPath or "" }, " ") } }) }
+	end
+	table.sort(rows, function(a, b) return (a.name or "") < (b.name or "") end)
+	return rows
+end
+
+-- The answer to a /who, from the tab or typed in chat: the window opens on Who with it.
+function S:OnWhoResponse(tResults)
+	self.who = S.WhoRows(tResults)
+	self:Open("Who")
 end
 
 -- Events -------------------------------------------------------------------------------------------------------------
@@ -496,7 +530,8 @@ end
 
 -- The stock window's keys and events, each on its tab (false: the last one).
 local OPENS = { ToggleSocialWindow = false, InvokeFriendsList = "Friends", GenericEvent_OpenFriendsPanel = "Friends",
-	EventGeneric_OpenSocialPanel = false, GenericEvent_OpenGuildPanel = "Guild", ToggleGuild = "Guild", InvokeNeighborsList = "Neighbors" }
+	EventGeneric_OpenSocialPanel = false, GenericEvent_OpenGuildPanel = "Guild", ToggleGuild = "Guild", InvokeNeighborsList = "Neighbors",
+	ToggleWhoWindow = "Who" }
 
 function S:OnLoad(e)
 	E, G, L = e, e.Gui, e.L
@@ -517,7 +552,7 @@ function S:OnLoad(e)
 		"FriendshipAccountCharacterLevelUpdate", "GuildChange" }) do
 		Apollo.RegisterEventHandler(ev, "Refresh", self)
 	end
-	for _, ev in ipairs({ "FriendshipUpdateOnline", "FriendshipResult", "FriendshipLocation", "FriendshipInvitesRecieved", "FriendshipAccountInvitesRecieved",
+	for _, ev in ipairs({ "FriendshipUpdateOnline", "FriendshipResult", "FriendshipLocation", "WhoResponse", "FriendshipInvitesRecieved", "FriendshipAccountInvitesRecieved",
 		"InterfaceMenuListHasLoaded" }) do
 		Apollo.RegisterEventHandler(ev, "On" .. ev, self)
 	end

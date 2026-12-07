@@ -278,6 +278,33 @@ S:Build()
 assert(Count("GenericEvent_DestroyCommunities") == nDestroy + 1 and Fired("GenericEvent_InitializeCommunities")[2] == F("PaneCommunity"), "a rebuild moves the pane")
 S.wnd:Close()
 
+-- Who: a /who answer (from the tab or typed in chat) opens the window on Who with its rows, by name.
+local commands = {}
+ChatSystemLib.Command = function(str) commands[#commands + 1] = str end
+S:OnWhoResponse({ { strName = "Zia", nLevel = 22, eClassId = 2, strZone = "Galeras", strRace = "Aurin", strClass = "Esper", strPath = "Explorer" },
+	{ strName = "Ana", nLevel = 50, eClassId = 3, strZone = "Thayd" } })
+assert(S.wnd.shown and S.tab == "Who" and #Rows() == 2 and Text(Rows()[1], "Name") == "Ana" and Text(Rows()[2], "Info") == "Galeras", "a /who answer opens Who")
+assert(F("WhoBar").shown and not F("Footer").shown and S.rows[2].tip == "Aurin Esper Explorer", "the search bar, not the footer")
+-- The search goes to the server as /who; an empty one asks for your zone.
+S:WhoEntry():SetText(" 20-30 ")
+S:Who(S:WhoEntry():GetText())
+S:Who("")
+assert(commands[1] == "/who 20-30" and commands[2] == "/who", "search: " .. tostring(commands[1]))
+-- A click whispers; a right-click opens the client's player menu.
+local who1 = Rows()[1]
+S:Row(1, S.rows[1], E:Theme()).on.MouseButtonUp(who1, who1, 0)
+assert(Fired("GenericEvent_ChatLogWhisper")[2] == "Ana", "a click on a Who row whispers")
+S:Row(1, S.rows[1], E:Theme()).on.MouseButtonDown(who1, who1, 1, 0, 0, false)
+local m = Fired("GenericEvent_NewContextMenuPlayerDetailed")
+assert(m and m[3] == "Ana", "right-click: the player menu")
+-- The Who key toggles it on Who.
+S:OnToggleWhoWindow()
+assert(not S.wnd.shown, "the Who key closes it")
+S.tab = "Friends"
+S:OnToggleWhoWindow()
+assert(S.wnd.shown and S.tab == "Who", "and opens it on Who")
+S.wnd:Close()
+
 -- The Panels data texts: a left click opens the window on Friends or Guild, a right click keeps the whisper list.
 local registerAddon, P = Apollo.RegisterAddon, nil
 Apollo.RegisterAddon = function(a) P = a end
