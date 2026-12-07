@@ -21,6 +21,15 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MANIFESTS = os.path.join(ROOT, 'tools', 'textures', 'looks')
 LOOKS = ('crystal', 'neon', 'obsidian')
+# White titles on the bright Crystal and Neon strips read poorly over their light stripes (worst case, the 95th
+# percentile of the text band: 1.2:1 and 2.6:1). The import darkens a band behind the title by this much (0..1); it
+# leaves the strip's rims alone and gives 8.2:1 and 6.2:1.
+TITLE_BAND = {'crystal': 0.7, 'neon': 0.4}
+
+
+def title_band(path, strength):
+    fx = 'u*(1-%s*exp(-pow((j/h-0.53)/0.4,8)))' % strength
+    subprocess.run(['magick', path, '-channel', 'RGB', '-fx', fx, '+channel', 'PNG32:' + path], check=True)
 
 
 def argb(hex_rgb):
@@ -91,5 +100,7 @@ if __name__ == '__main__':
                 if name.endswith('.png'):
                     # RGBA: the client reads a grey PNG's grey as red (seen: the bars came out red).
                     subprocess.run(['magick', os.path.join(src, name), 'PNG32:' + os.path.join(dst, name)], check=True)
+                    if name in ('header.png', 'header-sm.png') and look in TITLE_BAND:
+                        title_band(os.path.join(dst, name), TITLE_BAND[look])
             shutil.copy(os.path.join(src, 'manifest.json'), os.path.join(MANIFESTS, look + '.json'))
     build()
