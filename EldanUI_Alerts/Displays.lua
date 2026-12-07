@@ -160,7 +160,7 @@ function AL:Paint(v, a, s, now, look, strCustom)
 		local icon = s.icon or ""
 		if v.sIcon ~= icon then v.sIcon = icon v.Icon:SetSprite(icon) end
 		local f = AL.Fraction(s, now)
-		v.Bar:SetProgress(d.inverse and 1 - f or f)
+		G.SetProgress(v.Bar, d.inverse and 1 - f or f)
 		v.Bar:SetBarColor(color)
 		SetText(v, "Text1", AL.Format(d.text1, s, now, strCustom))
 		SetText(v, "Text2", AL.Format(d.text2, s, now, strCustom))

@@ -81,7 +81,7 @@ local function SetFrac(cell, wndBar, cur, max)
 	local frac = (max and max > 0) and math.max(0, math.min(1, (cur or 0) / max)) or 0
 	if cell.fracs[wndBar] ~= frac then
 		cell.fracs[wndBar] = frac
-		wndBar:SetProgress(frac)
+		G.SetProgress(wndBar, frac)
 	end
 end
 

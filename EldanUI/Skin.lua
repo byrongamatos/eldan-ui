@@ -40,9 +40,10 @@ local GLOW = 8
 
 -- The current skin: { border = table or false, look = Looks.lua entry or nil, id = its key, bar = sprite, empty =
 -- sprite, edge = sprite or nil (holo gloss: a lit edge), flow and spark = sprites or nil (painted bars), panel =
--- sprite or false, panelTint, accent = "aarrggbb", anim = bool }.
-function E:Skin()
-	local s = self.db and self.db.profile.general.skin or E.SkinDefaults
+-- sprite or false, panelTint, accent = "aarrggbb", anim = bool }. `over`: picks to use instead of the saved ones (the
+-- wizard's previews).
+function E:Skin(over)
+	local s = over or self.db and self.db.profile.general.skin or E.SkinDefaults
 	local border = E.SkinBorders[s.border]
 	if border == nil then border = E.SkinBorders.full end
 	local id = border and border.painted
@@ -74,11 +75,14 @@ end
 -- The theme with the skin: what G.Button and G.Window read. The theme's own colours stay as they are, except that a
 -- painted look's highlights take its accent and its titles (theme.title: the accent elsewhere) its title colour
 -- (white on the bright crystal and neon plates), or the class colour with that accent.
+-- On a skinned bar the theme's dark health colour sat on the dark empty track (about 1.1:1), so a skinned theme uses
+-- its healthSkin colour (Media.lua) instead; the Flat style keeps the flat look's colours.
 local Colours = E.Theme
-function E:Theme()
-	local skin = self:Skin()
+function E:Theme(over)
+	local skin = self:Skin(over)
 	local t = setmetatable({ skin = skin }, { __index = Colours(self) })
 	t.accent = skin.look and skin.accent or t.accent
+	if skin.border and t.healthSkin then t.health = t.healthSkin end
 	t.title = (skin.look and not (self.db and self.db.profile.general.skin.accent == "class")) and skin.look.title or t.accent
 	return t
 end
@@ -152,9 +156,13 @@ function G.Window(name, anchor, theme, children, extra, opts)
 	end
 	kids[#kids + 1] = { name = "SkinTexture", anchor = G.Fill(cut), attrs = { IgnoreMouse = true }, children = inner }
 	if opts.header then
+		-- The title strip sits a level down, like the grid, in a holder made after the grid's and before the content's:
+		-- the client drew a window's children over a shallower window's, so the grid hid a strip that was its holder's
+		-- sibling, and a strip nested deeper than the content hid the window's title. The line nests in the strip.
 		local h = opts.header
-		kids[#kids + 1] = Pic("SkinHeader", { 0, 0, 1, 0, 1, 1, -1, h }, "EldanHolo_" .. b.key .. "HeaderBody", theme.bgLight, {})
-		kids[#kids + 1] = Pic("SkinHeaderLine", { 0, 0, 1, 0, 1, 1, -1, h }, "EldanHolo_" .. b.key .. "HeaderLine", skin.accent)
+		local strip = Pic("SkinHeader", { 0, 0, 1, 0, 1, 1, -1, h }, "EldanHolo_" .. b.key .. "HeaderBody", theme.bgLight)
+		strip.children = { Pic("SkinHeaderLine", G.Fill(0), "EldanHolo_" .. b.key .. "HeaderLine", skin.accent) }
+		kids[#kids + 1] = { name = "SkinTitle", anchor = G.Fill(0), attrs = { IgnoreMouse = true }, children = { strip } }
 	end
 	kids[#kids + 1] = Pic("SkinLine", G.Fill(-glow), "EldanHolo_" .. b.key .. size .. "Line", skin.accent, OUT)
 	if not opts.small then
@@ -177,17 +185,32 @@ function G.Window(name, anchor, theme, children, extra, opts)
 end
 
 -- A bar: a ProgressBar with the skin's texture, tinted with `color`; with the glossy texture the client draws the
--- lit leading edge itself (EdgeGlow and ProgressEdgeGlow follow the bar's value). Set it with wnd:SetProgress.
+-- lit leading edge itself (EdgeGlow and ProgressEdgeGlow follow the bar's value). Set it with G.SetProgress.
 -- The client draws ProgressEmpty over ProgressFull (seen in the client: the fill vanished under it), so the empty
 -- track is the bar window's own background sprite instead, which is drawn first.
+-- A painted bar's spark rides its end as the edge glow; its energy flows in "Flow", sized to the fill by G.SetProgress.
+-- Flow sits in a full-size "FlowBox", the bar's first child: a window whose anchors change at run time draws over its
+-- siblings, so only FlowBox's own child moves and the bar's texts and icons (later children) stay on top.
 function G.Bar(name, anchor, color, children, theme)
 	local skin = theme and theme.skin or E:Skin()
-	-- A painted bar's spark rides its end as the edge glow (a ProgressBar can't clip a flow child to its fill).
 	local edge = skin.edge or skin.sparkSm
 	local attrs = { ProgressFull = skin.bar, ProgressEmpty = "", BarColor = color, UseValues = false,
 		EdgeGlow = edge ~= nil, ProgressEdgeGlow = edge or "", IgnoreMouse = true }
 	if skin.empty ~= "" then attrs.Sprite, attrs.Picture, attrs.BGColor = skin.empty, true, "ffffffff" end
+	if skin.flow then
+		local kids = { { name = "FlowBox", anchor = G.Fill(0), attrs = { IgnoreMouse = true },
+			children = { Pic("Flow", { 0, 0, 0, 1, 0, 0, 0, 0 }, skin.flow) } } }
+		for _, c in ipairs(children or {}) do kids[#kids + 1] = c end
+		children = kids
+	end
 	return { class = "ProgressBar", name = name, anchor = anchor, attrs = attrs, children = children }
+end
+
+-- Set a G.Bar to `frac` (0..1, with SetMax(1)), and its flowing energy with it.
+function G.SetProgress(wnd, frac)
+	wnd:SetProgress(frac)
+	local box = wnd:FindChild("FlowBox")
+	if box then box:FindChild("Flow"):SetAnchorPoints(0, 0, frac, 1) end
 end
 
 -- A fill the caller sizes with G.SetFill and colours with SetBGColor: the skin's bar texture, with the holo gloss a

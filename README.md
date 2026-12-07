@@ -34,7 +34,7 @@ prefix.
 3. **Unzip** the download into that `Addons` folder. You should end up with folders such as
    `Addons\EldanUI` and `Addons\EldanUI_UnitFrames`, each with a `toc.xml` inside.
 4. **Start the game and log in.** The setup wizard opens the first time. It walks you through the
-   UI scale, the theme and layout, chat, action bars and a few game settings. Every step can be
+   UI scale, the theme and layout, the window style, chat, action bars and a few game settings. Every step can be
    skipped.
 
 If the game says the add-ons are out of date, press **Esc**, pick **Addons**, tick **Allow all

@@ -126,6 +126,36 @@ E:RegisterWizardStep({ id = "look", order = 30, title = L.StepLook, build = func
 	return specs
 end })
 
+-- The window styles as tiles: each a small window in that style (E:Theme with the style picked instead of the
+-- saved one) with a bar in it; the picked one has an accent line under it. 4 x 2 tiles, spaced for the painted frames
+-- that reach past their windows.
+E:RegisterWizardStep({ id = "style", order = 35, title = L.StepStyle, build = function(theme)
+	local skin = E.db.profile.general.skin
+	local specs = { Paragraph("Intro", 0, 40, L.StyleText, theme) }
+	local W, H, GX, GY = 110, 56, 26, 30
+	for i, v in ipairs(E.skinValues.border) do
+		local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+		local x, y = col * (W + GX), 52 + row * (H + GY)
+		local t = E:Theme(setmetatable({ border = v[1] }, { __index = skin }))
+		local bar = G.Track("Sample", { 0, 1, 1, 1, 8, -18, -8, -8 }, t.health == "class" and t.accent or t.health, t)
+		bar.children[1].anchor = { 0, 0, 0.65, 1, 0, 0, 0, 0 }
+		local tile = G.Window("Style" .. v[1], G.Box(x, y, W, H), t, {
+			G.Text("Name", { 0, 0, 1, 0, 4, 4, -4, 22 }, v[2], { center = true, color = t.title }),
+			bar,
+		}, nil, { small = true })
+		tile.attrs.IgnoreMouse = false
+		tile.on = { MouseButtonUp = function(wnd, wndControl, eButton)
+			if wnd ~= wndControl or eButton ~= GameLib.CodeEnumInputMouse.Left then return end
+			skin.border = v[1]
+			E:Fire("ThemeChanged")
+			E:ShowWizard(E.wizardStep)
+		end }
+		specs[#specs + 1] = tile
+		if v[1] == skin.border then specs[#specs + 1] = G.Flat("Picked", G.Box(x + 20, y + H + 12, W - 40, 2), theme.accent) end
+	end
+	return specs
+end })
+
 -- Recommended console variables: listed with their current value, changed only on Apply.
 local CVARS = {
 	{ "ui.occludeNameplatePositions", true, "CvarOcclude" },

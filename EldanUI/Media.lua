@@ -12,11 +12,12 @@ E.Media = {
 }
 
 -- bg: backdrops, border: 1-pixel edges, accent: highlights and selected items,
--- text / textDim: text, health: the default health bar colour.
+-- text / textDim: text, health: the default health bar colour; healthSkin: the same on a skinned bar, lighter so it
+-- stands off the dark empty track (2.7:1, against 1.1:1 for health; white names on it stay above 6:1).
 E.Themes = {
 	dark = {
 		bg = "e6101010", bgLight = "ff1c1c1c", border = "ff000000", edge = "ff3a3a3a",
-		accent = "ff3fa9f5", text = "ffffffff", textDim = "ff9a9a9a", health = "ff2b2b2b",
+		accent = "ff3fa9f5", text = "ffffffff", textDim = "ff9a9a9a", health = "ff2b2b2b", healthSkin = "ff7d7d7d",
 	},
 	classcolor = {
 		bg = "e6101010", bgLight = "ff1c1c1c", border = "ff000000", edge = "ff3a3a3a",
@@ -24,7 +25,7 @@ E.Themes = {
 	},
 	holo = {
 		bg = "e6061218", bgLight = "ff0b1f29", border = "ff000000", edge = "ff1f6f8b",
-		accent = "ff31fcf6", text = "ffd9f7ff", textDim = "ff6fa5b5", health = "ff103a48",
+		accent = "ff31fcf6", text = "ffd9f7ff", textDim = "ff6fa5b5", health = "ff103a48", healthSkin = "ff2a8aa8",
 	},
 	light = {
 		bg = "80000000", bgLight = "a0101010", border = "c0000000", edge = "60ffffff",

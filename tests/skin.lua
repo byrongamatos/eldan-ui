@@ -14,6 +14,7 @@ Win.__index = {
 	SetSprite = function(self, s) self.node.Sprite = s end,
 	SetBGColor = function(self, c) self.node.BGColor = c end,
 	SetAnchorPoints = function(self, ...) self.points = { ... } end,
+	SetProgress = function(self, f) self.progress = f end,
 	Show = function(self, b) self.shown = b end,
 }
 XmlDoc = { CreateFromTable = function(t) return t end }
@@ -82,12 +83,14 @@ pick.border, pick.bar, pick.panel = "full", "gloss", "hex"
 local theme = E:SkinTheme()
 assert(theme.bg == E.Themes.holo.bg and theme.skin.border.key == "Full", "the skinned theme keeps the theme's colours")
 local w = G.Window("W", G.Fill(0), theme, { { name = "Mine" } }, { Moveable = true }, { header = 30 })
-assert(Names(w) == "SkinFill,SkinTexture,SkinHeader,SkinHeaderLine,SkinLine,SkinBracketTL,SkinBracketTR,SkinBracketBL,SkinBracketBR,Fill",
+assert(Names(w) == "SkinFill,SkinTexture,SkinTitle,SkinLine,SkinBracketTL,SkinBracketTR,SkinBracketBL,SkinBracketBR,Fill",
 	"window layers in draw order: " .. Names(w))
 assert(w.attrs.NoClip and w.attrs.Moveable and not w.attrs.IgnoreMouse, "window attrs")
 assert(w.children[1].anchor[5] == -8 and w.children[1].attrs.BGColor == theme.bg, "fill reaches the glow ring, tinted bg")
-assert(w.children[5].attrs.BGColor == theme.skin.accent, "line tinted with the accent")
+assert(w.children[4].name == "SkinLine" and w.children[4].attrs.BGColor == theme.skin.accent, "line tinted with the accent")
 assert(Names(w.children[2]) == "SkinPanel,SkinOverlay,SkinOverlay", "hex grid, scanlines and sheen")
+-- The title strip: a level down in its own holder, after the grid's and before the content; its line nested in it.
+assert(Names(w.children[3]) == "SkinHeader" and Names(w.children[3].children[1]) == "SkinHeaderLine", "title strip holder")
 assert(w.children[#w.children].children[1].name == "Mine", "children go in Fill")
 local small = G.Window("S", G.Fill(0), theme, {}, nil, { small = true })
 assert(Names(small) == "SkinFill,SkinTexture,SkinLine,Fill" and small.children[1].attrs.Sprite == "EldanHolo_FullSmallFill", "small window")
@@ -194,6 +197,16 @@ G.SetFill(fw, 0.5) assert(fw:FindChild("Spark").shown == true and fw.points[3] =
 G.SetFill(fw, 1) assert(fw:FindChild("Spark").shown == false, "spark hidden when full")
 G.SetFill(fw, 0) assert(fw:FindChild("Spark").shown == false, "spark hidden when empty")
 assert(G.Bar("Bar", G.Fill(0), "ffffffff").attrs.ProgressEdgeGlow == "EldanLook_crystal_spark_sm", "a ProgressBar's spark is its edge glow")
+-- A ProgressBar's flow: the first child, a full-size FlowBox holding Flow, which G.SetProgress sizes to the fill.
+local pbar = G.Bar("Bar", G.Fill(0), "ffffffff", { { name = "Txt" } })
+assert(Names(pbar) == "FlowBox,Txt" and pbar.children[1].children[1].attrs.Sprite == "EldanLook_crystal_flow", "the bar's flow, under its texts")
+local pbw = G.Create(pbar, nil)
+G.SetProgress(pbw, 0.4) assert(pbw.progress == 0.4 and pbw:FindChild("FlowBox"):FindChild("Flow").points[3] == 0.4, "the flow follows the value")
+pick.border, pick.bar = "full", "gloss"
+assert(Names(G.Bar("Bar", G.Fill(0), "ffffffff", { { name = "Txt" } })) == "Txt", "no flow without a painted bar")
+local hbw2 = G.Create(G.Bar("Bar", G.Fill(0), "ffffffff"), nil)
+G.SetProgress(hbw2, 0.7) assert(hbw2.progress == 0.7, "SetProgress without a flow")
+pick.border, pick.bar = "crystal", "look"
 -- Mixing: holo glossy bars under a painted look.
 pick.bar = "gloss"
 assert(E:Skin().bar == "EldanHolo_BarGloss" and E:Skin().edge and not E:Skin().spark, "holo bars under a painted look")
@@ -215,3 +228,39 @@ local hb = G.Button("B", G.Fill(0), "Go", E:Theme(), function() end)
 local hbw = G.Create(hb, nil)
 hb.on.MouseButtonDown(hbw, hbw, 0) assert(hbw.node.BGColor == E:Theme().bg, "holo pressed")
 hb.on.MouseButtonUp(hbw, hbw, 0) assert(hbw.node.BGColor == E:Theme().bgLight, "holo released")
+
+-- Health on a skinned bar: the theme's lighter healthSkin; the Flat style keeps the flat health colour.
+E.db.profile.general.theme = "dark"
+assert(E:Theme().health == E.Themes.dark.healthSkin, "skinned: the lighter health")
+pick.border = "flat"
+assert(E:Theme().health == E.Themes.dark.health, "flat: the flat health")
+E.db.profile.general.theme = "classcolor"
+assert(E:Theme().health == "class", "class health stays")
+E.db.profile.general.theme = "holo"
+-- E:Skin(over) / E:Theme(over): another style without touching the saved picks (the wizard's tiles).
+assert(E:Theme({ border = "neon", bar = "look", panel = "look", accent = "cyan", anim = true }).skin.look == E.SkinLooks.neon and pick.border == "flat", "a preview theme")
+
+-- The wizard's window style step: a tile per style, each in its style; a click picks it.
+GameLib.CodeEnumInputMouse.Left = 0
+dofile("EldanUI/Wizard.lua")
+local step
+for i, st in ipairs(E.wizardSteps) do if st.id == "style" then step, E.wizardStep = st, i end end
+assert(step and E.wizardSteps[E.wizardStep - 1].id == "look", "the style step follows the look step")
+pick.border = "full"
+local specs = step.build(E:Theme())
+local tiles, picked = {}, 0
+for _, sp in ipairs(specs) do
+	if sp.name:match("^Style") then tiles[#tiles + 1] = sp end
+	if sp.name == "Picked" then picked = picked + 1 end
+end
+assert(#tiles == #E.skinValues.border and picked == 1, "a tile per style, one picked")
+for _, t in ipairs(tiles) do CheckSprites(t, t.name) end
+assert(tiles[4].attrs.Sprite == "EldanLook_crystal_panel" and tiles[1].children[1].attrs.Sprite == "EldanHolo_FullSmallFill", "tiles in their own styles")
+local fired
+local fire = E.Fire
+E.Fire = function(self, n, ...) if n == "ThemeChanged" then fired = true end return fire(self, n, ...) end
+local tw = G.Create(tiles[5], nil)
+tiles[5].on.MouseButtonUp(tw, tw, 0)
+assert(pick.border == "neon" and fired and E.wndWizard, "a click picks the style and rebuilds the wizard")
+E.Fire, pick.border = fire, "full"
+print("skin tests passed")
