@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Bags" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI bags and bank: one bag window with sort, search, quality borders and item level, sell junk, salvage and item preview.">
+    <ReplaceAddon Name="Inventory"/>
+    <ReplaceAddon Name="BankViewer"/>
+    <Script Name="Bags.lua"/>
+    <Script Name="Salvage.lua"/>
+</Addon>

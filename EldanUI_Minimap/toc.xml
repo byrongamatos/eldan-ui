@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Minimap" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI minimap: a square, flat map with zone text and a clock, and its own markers for units, harvest nodes, tracked quests, path missions and public events.">
+    <ReplaceAddon Name="MiniMap"/>
+    <Script Name="Minimap.lua"/>
+</Addon>

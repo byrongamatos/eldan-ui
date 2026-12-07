@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Tooltips" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI unit tooltips: name in class or reaction colour, guild, level and what the unit is targeting, at the cursor or a fixed spot.">
+    <Script Name="Tooltips.lua"/>
+</Addon>

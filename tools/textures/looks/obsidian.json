@@ -1,0 +1,1903 @@
+{
+ "look": "obsidian",
+ "name": "Gilded Obsidian",
+ "accent": "#F5B34A",
+ "accent2": "#FF6A16",
+ "title_color": "#F5B34A",
+ "convention": "Rects follow the six-value convention seen in the studied addons' Sprites.xml:\n  x0 outer left, x1 left margin line, x2 = x3 centre line (a zero-width fixed middle), x4 right margin line, x5 outer right\n  (y0..y5 the same downwards, offset by the frame's row in the sheet). A sprite with no margins stretches whole.",
+ "sprites": [
+  {
+   "name": "obsidian_frame",
+   "file": "frame.png",
+   "sheet": [
+    118,
+    125
+   ],
+   "frame": [
+    118,
+    125
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 54,
+    "top": 58,
+    "right": 54,
+    "bottom": 58
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      54,
+      59,
+      59,
+      64,
+      118
+     ],
+     "y": [
+      0,
+      58,
+      62,
+      62,
+      67,
+      125
+     ]
+    }
+   ],
+   "use": "window border (9-slice) for large windows",
+   "outset": {
+    "x": 14,
+    "y": 21
+   },
+   "min_content_height": 74,
+   "rail": {
+    "outer_x": 6,
+    "outer_y": 14
+   }
+  },
+  {
+   "name": "obsidian_frame_sm",
+   "file": "frame-sm.png",
+   "sheet": [
+    44,
+    47
+   ],
+   "frame": [
+    44,
+    47
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 20,
+    "top": 22,
+    "right": 20,
+    "bottom": 22
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      20,
+      22,
+      22,
+      24,
+      44
+     ],
+     "y": [
+      0,
+      22,
+      23,
+      23,
+      25,
+      47
+     ]
+    }
+   ],
+   "use": "window border (9-slice) for unit frames and windows about 30 px tall",
+   "outset": {
+    "x": 5,
+    "y": 8
+   },
+   "min_content_height": 28,
+   "rail": {
+    "outer_x": 2,
+    "outer_y": 5
+   }
+  },
+  {
+   "name": "obsidian_frame_xs",
+   "file": "frame-xs.png",
+   "sheet": [
+    24,
+    25
+   ],
+   "frame": [
+    24,
+    25
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 11,
+    "top": 12,
+    "right": 11,
+    "bottom": 12
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      11,
+      12,
+      12,
+      13,
+      24
+     ],
+     "y": [
+      0,
+      12,
+      12,
+      12,
+      13,
+      25
+     ]
+    }
+   ],
+   "use": "window border (9-slice) for cast bars and windows about 16 px tall",
+   "outset": {
+    "x": 3,
+    "y": 4
+   },
+   "min_content_height": 16,
+   "rail": {
+    "outer_x": 1,
+    "outer_y": 3
+   }
+  },
+  {
+   "name": "obsidian_panel",
+   "file": "panel.png",
+   "sheet": [
+    256,
+    256
+   ],
+   "frame": [
+    256,
+    256
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ]
+    }
+   ],
+   "use": "window background, tiled (256x256 seamless); stretch it if the client cannot tile"
+  },
+  {
+   "name": "obsidian_header",
+   "file": "header.png",
+   "sheet": [
+    512,
+    32
+   ],
+   "frame": [
+    512,
+    32
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 64,
+    "top": 0,
+    "right": 64,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      64,
+      256,
+      256,
+      448,
+      512
+     ],
+     "y": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ]
+    }
+   ],
+   "use": "title strip (3-slice), 32 px tall"
+  },
+  {
+   "name": "obsidian_header_sm",
+   "file": "header-sm.png",
+   "sheet": [
+    256,
+    20
+   ],
+   "frame": [
+    256,
+    20
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 32,
+    "top": 0,
+    "right": 32,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      32,
+      128,
+      128,
+      224,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      10,
+      10,
+      20,
+      20
+     ]
+    }
+   ],
+   "use": "title strip for narrow windows and button rows, 20 px tall"
+  },
+  {
+   "name": "obsidian_button_normal",
+   "file": "button-normal.png",
+   "sheet": [
+    16,
+    16
+   ],
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ],
+     "y": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ]
+    }
+   ],
+   "use": "compact header button, normal state"
+  },
+  {
+   "name": "obsidian_button_hover",
+   "file": "button-hover.png",
+   "sheet": [
+    16,
+    16
+   ],
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ],
+     "y": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ]
+    }
+   ],
+   "use": "compact header button, hover state"
+  },
+  {
+   "name": "obsidian_button_pressed",
+   "file": "button-pressed.png",
+   "sheet": [
+    16,
+    16
+   ],
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 4,
+    "top": 4,
+    "right": 4,
+    "bottom": 4
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ],
+     "y": [
+      0,
+      4,
+      8,
+      8,
+      12,
+      16
+     ]
+    }
+   ],
+   "use": "compact header button, pressed state"
+  },
+  {
+   "name": "obsidian_bar",
+   "file": "bar.png",
+   "sheet": [
+    256,
+    32
+   ],
+   "frame": [
+    256,
+    32
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ]
+    }
+   ],
+   "use": "bar fill, greyscale: tint with SetBarColor (class colour)"
+  },
+  {
+   "name": "obsidian_empty",
+   "file": "empty.png",
+   "sheet": [
+    256,
+    32
+   ],
+   "frame": [
+    256,
+    32
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ]
+    }
+   ],
+   "use": "bar track behind the fill"
+  },
+  {
+   "name": "obsidian_flow",
+   "file": "flow-sheet.png",
+   "sheet": [
+    256,
+    256
+   ],
+   "frame": [
+    256,
+    32
+   ],
+   "frames": 8,
+   "duration": 0.1,
+   "cycle": true,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      32,
+      32,
+      48,
+      48,
+      64,
+      64
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      64,
+      64,
+      80,
+      80,
+      96,
+      96
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      96,
+      96,
+      112,
+      112,
+      128,
+      128
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      128,
+      128,
+      144,
+      144,
+      160,
+      160
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      160,
+      160,
+      176,
+      176,
+      192,
+      192
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      192,
+      192,
+      208,
+      208,
+      224,
+      224
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      224,
+      224,
+      240,
+      240,
+      256,
+      256
+     ]
+    }
+   ],
+   "use": "energy flowing through a bar: child over the fill, same rect"
+  },
+  {
+   "name": "obsidian_spark",
+   "file": "spark-sheet.png",
+   "sheet": [
+    32,
+    256
+   ],
+   "frame": [
+    32,
+    32
+   ],
+   "frames": 8,
+   "duration": 0.09,
+   "cycle": true,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      32,
+      32,
+      48,
+      48,
+      64,
+      64
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      64,
+      64,
+      80,
+      80,
+      96,
+      96
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      96,
+      96,
+      112,
+      112,
+      128,
+      128
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      128,
+      128,
+      144,
+      144,
+      160,
+      160
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      160,
+      160,
+      176,
+      176,
+      192,
+      192
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      192,
+      192,
+      208,
+      208,
+      224,
+      224
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      16,
+      16,
+      32,
+      32
+     ],
+     "y": [
+      224,
+      224,
+      240,
+      240,
+      256,
+      256
+     ]
+    }
+   ],
+   "use": "leading-edge sparkle, 32x32 child centred on the fill end (bars 24 px and up)"
+  },
+  {
+   "name": "obsidian_spark_sm",
+   "file": "spark-sm-sheet.png",
+   "sheet": [
+    16,
+    128
+   ],
+   "frame": [
+    16,
+    16
+   ],
+   "frames": 8,
+   "duration": 0.09,
+   "cycle": true,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      16,
+      16,
+      24,
+      24,
+      32,
+      32
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      32,
+      32,
+      40,
+      40,
+      48,
+      48
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      48,
+      48,
+      56,
+      56,
+      64,
+      64
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      64,
+      64,
+      72,
+      72,
+      80,
+      80
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      80,
+      80,
+      88,
+      88,
+      96,
+      96
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      96,
+      96,
+      104,
+      104,
+      112,
+      112
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      8,
+      8,
+      16,
+      16
+     ],
+     "y": [
+      112,
+      112,
+      120,
+      120,
+      128,
+      128
+     ]
+    }
+   ],
+   "use": "leading-edge sparkle, 16x16, for bars under 24 px"
+  },
+  {
+   "name": "obsidian_shimmer",
+   "file": "shim-sheet.png",
+   "sheet": [
+    256,
+    160
+   ],
+   "frame": [
+    256,
+    10
+   ],
+   "frames": 16,
+   "duration": 0.09,
+   "cycle": true,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      5,
+      5,
+      10,
+      10
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      10,
+      10,
+      15,
+      15,
+      20,
+      20
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      20,
+      20,
+      25,
+      25,
+      30,
+      30
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      30,
+      30,
+      35,
+      35,
+      40,
+      40
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      40,
+      40,
+      45,
+      45,
+      50,
+      50
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      50,
+      50,
+      55,
+      55,
+      60,
+      60
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      60,
+      60,
+      65,
+      65,
+      70,
+      70
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      70,
+      70,
+      75,
+      75,
+      80,
+      80
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      80,
+      80,
+      85,
+      85,
+      90,
+      90
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      90,
+      90,
+      95,
+      95,
+      100,
+      100
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      100,
+      100,
+      105,
+      105,
+      110,
+      110
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      110,
+      110,
+      115,
+      115,
+      120,
+      120
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      120,
+      120,
+      125,
+      125,
+      130,
+      130
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      130,
+      130,
+      135,
+      135,
+      140,
+      140
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      140,
+      140,
+      145,
+      145,
+      150,
+      150
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      150,
+      150,
+      155,
+      155,
+      160,
+      160
+     ]
+    }
+   ],
+   "use": "shimmer along the top rail: child between the corners, 10 px tall, centred on the rail"
+  },
+  {
+   "name": "obsidian_pulse",
+   "file": "pulse-sheet.png",
+   "sheet": [
+    96,
+    768
+   ],
+   "frame": [
+    96,
+    96
+   ],
+   "frames": 8,
+   "duration": 0.18,
+   "cycle": true,
+   "margins": {
+    "left": 32,
+    "top": 32,
+    "right": 32,
+    "bottom": 32
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      96,
+      128,
+      144,
+      144,
+      160,
+      192
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      192,
+      224,
+      240,
+      240,
+      256,
+      288
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      288,
+      320,
+      336,
+      336,
+      352,
+      384
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      384,
+      416,
+      432,
+      432,
+      448,
+      480
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      480,
+      512,
+      528,
+      528,
+      544,
+      576
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      576,
+      608,
+      624,
+      624,
+      640,
+      672
+     ]
+    },
+    {
+     "x": [
+      0,
+      32,
+      48,
+      48,
+      64,
+      96
+     ],
+     "y": [
+      672,
+      704,
+      720,
+      720,
+      736,
+      768
+     ]
+    }
+   ],
+   "use": "pulsing edge glow (9-slice), child on the content rect, drawn 12 px margins"
+  },
+  {
+   "name": "obsidian_pulse_sm",
+   "file": "pulse-sm-sheet.png",
+   "sheet": [
+    48,
+    384
+   ],
+   "frame": [
+    48,
+    48
+   ],
+   "frames": 8,
+   "duration": 0.18,
+   "cycle": true,
+   "margins": {
+    "left": 16,
+    "top": 16,
+    "right": 16,
+    "bottom": 16
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      48,
+      64,
+      72,
+      72,
+      80,
+      96
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      96,
+      112,
+      120,
+      120,
+      128,
+      144
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      144,
+      160,
+      168,
+      168,
+      176,
+      192
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      192,
+      208,
+      216,
+      216,
+      224,
+      240
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      240,
+      256,
+      264,
+      264,
+      272,
+      288
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      288,
+      304,
+      312,
+      312,
+      320,
+      336
+     ]
+    },
+    {
+     "x": [
+      0,
+      16,
+      24,
+      24,
+      32,
+      48
+     ],
+     "y": [
+      336,
+      352,
+      360,
+      360,
+      368,
+      384
+     ]
+    }
+   ],
+   "use": "pulsing edge glow for small windows, drawn 8 px margins"
+  },
+  {
+   "name": "obsidian_breath",
+   "file": "breath-sheet.png",
+   "sheet": [
+    256,
+    64
+   ],
+   "frame": [
+    256,
+    8
+   ],
+   "frames": 8,
+   "duration": 0.16,
+   "cycle": true,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      0,
+      0,
+      4,
+      4,
+      8,
+      8
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      8,
+      8,
+      12,
+      12,
+      16,
+      16
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      16,
+      16,
+      20,
+      20,
+      24,
+      24
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      24,
+      24,
+      28,
+      28,
+      32,
+      32
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      32,
+      32,
+      36,
+      36,
+      40,
+      40
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      40,
+      40,
+      44,
+      44,
+      48,
+      48
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      48,
+      48,
+      52,
+      52,
+      56,
+      56
+     ]
+    },
+    {
+     "x": [
+      0,
+      0,
+      128,
+      128,
+      256,
+      256
+     ],
+     "y": [
+      56,
+      56,
+      60,
+      60,
+      64,
+      64
+     ]
+    }
+   ],
+   "use": "breathing underline: child under the title strip, full width, 8 px tall"
+  },
+  {
+   "name": "obsidian_centre_top",
+   "file": "centre-t.png",
+   "sheet": [
+    38,
+    19
+   ],
+   "frame": [
+    38,
+    19
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      19,
+      19,
+      38,
+      38
+     ],
+     "y": [
+      0,
+      0,
+      9,
+      9,
+      19,
+      19
+     ]
+    }
+   ],
+   "use": "ornament at the top centre of large windows; top edge flush with the frame outer edge"
+  },
+  {
+   "name": "obsidian_centre_bottom",
+   "file": "centre-b.png",
+   "sheet": [
+    38,
+    19
+   ],
+   "frame": [
+    38,
+    19
+   ],
+   "frames": 1,
+   "duration": null,
+   "cycle": false,
+   "margins": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "rects": [
+    {
+     "x": [
+      0,
+      0,
+      19,
+      19,
+      38,
+      38
+     ],
+     "y": [
+      0,
+      0,
+      9,
+      9,
+      19,
+      19
+     ]
+    }
+   ],
+   "use": "ornament at the bottom centre of large windows"
+  }
+ ]
+}

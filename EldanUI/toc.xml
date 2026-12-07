@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI core: settings, profiles, themes, move mode and the setup wizard.">
+    <Script Name="Locale.lua"/>
+    <Script Name="Util.lua"/>
+    <Script Name="Media.lua"/>
+    <Script Name="Gui.lua"/>
+    <Script Name="Looks.lua"/>
+    <Script Name="Skin.lua"/>
+    <Script Name="Tags.lua"/>
+    <Script Name="Core.lua"/>
+    <Script Name="Cooldowns.lua"/>
+    <Script Name="Profiles.lua"/>
+    <Script Name="Scale.lua"/>
+    <Script Name="Movers.lua"/>
+    <Script Name="Config.lua"/>
+    <Script Name="Options.lua"/>
+    <Script Name="Wizard.lua"/>
+</Addon>

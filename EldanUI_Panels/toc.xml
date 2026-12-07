@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Panels" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI panels: bottom-left and bottom-right panels with data texts, the menu button, and the XP, path and reputation bars.">
+    <ReplaceAddon Name="InterfaceMenuList"/>
+    <ReplaceAddon Name="XPBar"/>
+    <Script Name="Panels.lua"/>
+</Addon>

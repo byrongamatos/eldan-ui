@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Auras" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI auras: your buffs and debuffs as movable grids with timers, and big centre icons for the procs and buffs you choose.">
+    <Script Name="Auras.lua"/>
+</Addon>

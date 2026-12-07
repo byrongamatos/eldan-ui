@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eldan UI looks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design choice for one person, made by eye
+   IDEA a fitting room: the real game scene with mock Eldan windows; switch between three holo takes and compare
+   PICTURE the stage with guide, meter, unit frames and cast bar, then the guide and meter at full size
+   COLOUR the addon's near-black and holo cyan (or the class colour); the page stays quiet so the windows are judged
+   TYPE Chakra Petch for titles and window headers + Inter; window body text a bold serif like the game's UI font
+   LAYOUT title and presets, the stage full width, pickers under it, full-size close-up, parts; stacked on a phone */
+:root{color-scheme:dark;--bg:light-dark(#f4f5f6,#0b0d10);--panel:light-dark(#ffffff,#14171b);--line:light-dark(#d3d8dd,#2a3037);--ink:light-dark(#121519,#e5e9ed);--mute:light-dark(#56606b,#98a2ad);--acc:light-dark(#0a7f7b,#31fcf6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Chakra Petch",Inter,sans-serif;font-weight:600;line-height:1.08;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(30px,4vw,44px);text-wrap:balance}
+h2{font-size:24px;margin-bottom:10px}
+p{margin:0 0 10px;max-width:72ch}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.note{color:var(--mute);font-size:14px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;align-items:center}
+.presets button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.presets button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.presets .before{margin-left:auto;font-weight:500;font-size:14px;color:var(--mute)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px 16px;margin-top:14px}
+.pick label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select{font:16px Inter,sans-serif;min-height:44px;padding:0 8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.box{position:relative;width:100%;overflow:hidden;border:1px solid var(--line);background:#000}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;background:center/cover no-repeat;font:700 11px/1.2 Georgia,"Times New Roman",serif;color:#e8eef0}
+/* a mock window = the game's layers: 9-slice border sprite, tiled panel sprite, overlay child sprites, corner children */
+.win{position:absolute;border:8px solid transparent;border-image-slice:16;border-image-width:16px;border-image-outset:8px;background-clip:padding-box;background-origin:padding-box;margin:-8px}
+.win.sm{border-width:4px;border-image-slice:8;border-image-width:8px;border-image-outset:4px;margin:-4px}
+.deco{position:absolute;pointer-events:none;z-index:3;background-repeat:no-repeat}
+.hd{display:flex;align-items:center;gap:4px;height:26px;padding:0 6px 3px;border-image-slice:0 8 0 150 fill;border-style:solid;border-color:transparent;border-width:0;font:600 13px/1 "Chakra Petch",sans-serif}
+.hd .t{flex:1;white-space:nowrap;overflow:hidden}
+.bar.trim span{line-height:14px!important}
+.rows:has(.trim){gap:1px;padding:3px 4px}
+.hd.cap{border-width:0 8px 0 150px}
+.hd.cap>:first-child{margin-left:-144px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 7px;border:6px solid transparent;border-image-slice:6 fill;border-image-width:6px;color:#dfe;font:700 10px/1 Georgia,serif;cursor:pointer}
+.bar{position:relative;height:16px;background-size:256px 100%;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background-size:100% 100%;background-blend-mode:multiply}
+.edge{position:absolute;top:0;bottom:0;right:-3px;width:6px;background-size:100% 100%}
+.bar span{position:relative;z-index:1;display:flex;justify-content:space-between;padding:0 5px;line-height:16px;text-shadow:0 1px 0 #000;white-space:nowrap}
+.rows{display:grid;gap:2px;padding:4px}
+.list{display:grid;gap:2px}
+.li{white-space:nowrap;display:flex;justify-content:space-between;align-items:center;height:20px;padding:0 6px;background:rgba(0,0,0,.4);border:1px solid rgba(0,0,0,.6)}
+.ok{color:#5fd38a}.gs{color:#8fb3d9}
+.uf{position:absolute;display:flex;gap:3px}
+.uf img{width:40px;height:40px;display:block;border:1px solid #000}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.part{border:1px solid var(--line);background:var(--panel);padding:10px}
+.part b{display:block;font-size:14px;margin-bottom:6px}
+.part .sw{height:32px;background-size:100% 100%;background-blend-mode:multiply;border:1px solid #000}
+.part .tile{height:80px;border:1px solid #000}
+.part .img{height:80px;background:#05080a center/contain no-repeat;border:1px solid #000;image-rendering:pixelated}
+ul{padding-left:20px;margin:0}
+li{margin-bottom:6px;max-width:72ch}
+.close{overflow-x:auto}
+.win.m2{border-width:12px;border-image-slice:24;border-image-width:24px;margin:-12px;background-clip:border-box;background-origin:border-box}
+.win.sm.m2{border-width:6px;border-image-slice:12;border-image-width:12px;border-image-outset:4px;margin:-6px}
+.bar.trim{height:18px;border:2px solid transparent;border-image:url(img/m2/trim.png) 3 / 2px;background-origin:padding-box;background-clip:padding-box}
+.glass{position:absolute;inset:0;background:url(img/m2/glass.png) 0 0/100% 100%;z-index:1;pointer-events:none}
+.led{display:inline-block;width:12px;height:12px;background:center/12px no-repeat;flex:none}
+.hd.plate{border-width:0 28px;border-image-slice:0 28 fill;padding:0 0 1px}
+.hd.plate>:first-child{margin-left:-14px}
+.hd.plate .btn:last-child{margin-right:-14px}
+optgroup{font-weight:600}
+.r4f{position:absolute;pointer-events:none;background-repeat:no-repeat}
+.anim{background-size:100% var(--h,800%)}
+.flow,.glass{position:absolute;inset:0;z-index:1;pointer-events:none}
+.bar>span{position:relative;z-index:3}
+.spk{position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;z-index:1;background-size:100% 800%;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.ctl button,.ctl select{font:500 14px Inter,sans-serif;min-height:44px}
+.ctl button{padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{border-color:var(--acc)}
+.cu{margin-top:18px}
+.cu h3{font:600 18px "Chakra Petch",sans-serif;margin:0 0 8px}
+.master{max-width:420px;border:1px solid var(--line);display:block;margin-top:8px}
+.concepts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.concepts div{border:1px solid var(--line);background:var(--panel);padding:12px}
+.concepts b{display:block}
+.concepts .pk{color:var(--acc);font-weight:600;font-size:14px}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Pick your look: seven looks, three of them animated</h1>
+<p style="margin-top:10px"><a href="../index.html" style="color:var(--acc)">Back to Eldan UI</a>. Full holo is the default; Clean holo and Tactical are under More. Astral Crystal, Neon Circuit and Gilded Obsidian run short animation loops: energy flowing through bars, a spark on each bar's leading edge, a shimmer along the top edge, a pulsing edge glow and a breathing title underline. Every look is a setting in the game, and animations can be turned off.</p>
+<p class="note">Mock-ups drawn in the browser over real game screenshots, from the same textures the addon ships; not in-game renders. Each animation steps through baked frames, as the game plays a sprite's frames. Player names other than Medcheck and their numbers are sample data.</p>
+<div class="presets" role="group" aria-label="Looks">
+<button type="button" data-p="full">Full holo</button>
+<button type="button" data-p="crystal">Astral Crystal</button>
+<button type="button" data-p="neon">Neon Circuit</button>
+<button type="button" data-p="obsidian">Gilded Obsidian</button>
+<span class="ctl">
+<label for="more" class="note" style="display:flex;gap:6px;align-items:center">More<select id="more"><option value="">More looks</option><option value="clean">Clean holo</option><option value="tactical">Tactical</option></select></label>
+<button type="button" id="pause" aria-pressed="false">Pause animations</button>
+<button type="button" id="before" aria-pressed="false">Flat (classic)</button>
+</span>
+</div>
+</div></header>
+
+<main>
+<div class="wrap" style="padding:0 max(4vw,16px)">
+<div class="box" id="box" style="aspect-ratio:960/470"><div class="stage" id="stage" style="width:960px;height:470px">
+
+<div class="win" data-w="guide" style="left:18px;top:16px;width:520px;height:330px">
+<div class="hd"><span class="t">Adventure guide</span><span class="btn">x</span></div>
+<div style="display:grid;grid-template-columns:150px 1fr;gap:6px;padding:5px">
+<div class="list">
+<div class="li">Algoroc<span>1+</span></div><div class="li">Galeras<span>0+</span></div><div class="li sel">Northern Wilds<span>1+</span></div><div class="li">Thayd<span>0+</span></div><div class="li">Whitevale<span>0+</span></div><div class="li">Celestion<span>1+</span></div><div class="li">Everstar Grove<span>1+</span></div>
+<div class="acc" style="padding:4px 2px 0">Dungeons and raids</div>
+<div class="li">Datascape<span class="gs">raid</span></div><div class="li">Stormtalon's Lair<span class="gs">adventure</span></div>
+</div>
+<div>
+<div class="acc" style="font:600 13px 'Chakra Petch',sans-serif;margin:2px 0 4px">Northern Wilds&nbsp; Bezgelor 1+/3</div>
+<div style="display:grid;grid-template-columns:172px 1fr;gap:6px">
+<img src="img/guide-map.jpg" alt="Northern Wilds map from the real guide" style="width:172px;height:154px;object-fit:cover;border:1px solid #000;display:block">
+<div class="list" style="align-content:start;font-size:10px"><div>■ Soldier missions (3)</div><div>■ Scientist missions (3)</div><div>□ Settler missions (3)</div><div>□ Explorer missions (4)</div><div>□ Hide done path missions</div></div>
+</div>
+<div class="list" style="margin-top:6px;font-size:10px">
+<div class="li">DEFEND: Conquer the Coldburrow Skeech<span class="ok">implemented</span></div>
+<div class="li">HOLDOUT: Conquer the Dominion<span class="ok">implemented</span></div>
+<div class="li">ANALYSIS: Turning the Tide<span class="gs">guess</span></div>
+<div class="li">CHEMISTRY: Vitalium Crystals<span class="ok">implemented</span></div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="win" data-w="meter" style="left:690px;top:236px;width:254px;height:156px">
+<div class="hd" style="gap:2px"><span class="btn">Damage</span><span class="t" style="text-align:center;color:#dfe;font:700 10px Georgia,serif">1. Stormtalon</span><span class="btn">Post</span><span class="btn">x</span></div>
+<div class="rows mrows"></div>
+</div>
+
+<div class="win sm" style="left:330px;top:358px;width:200px;height:16px">
+<div class="bar" data-c="#3fa9f5" data-v="62"><span><b>Static Wave</b><b>14</b></span></div>
+</div>
+
+<div class="uf" style="left:230px;top:400px"><img src="img/portrait-medcheck.png" alt="">
+<div class="win sm" style="position:relative;width:200px;height:30px;margin:0">
+<div class="bar" data-c="#9ccc3c" data-v="100" style="height:22px"><span style="line-height:22px"><b style="color:#e9ff9a">Medcheck</b><b>10.0k | 100%</b></span></div>
+<div class="bar" data-c="#3fa9f5" data-v="84" style="height:6px;margin-top:2px"></div>
+</div></div>
+<div class="uf" style="left:500px;top:400px"><img src="img/portrait-yeti.png" alt="">
+<div class="win sm" style="position:relative;width:200px;height:30px;margin:0">
+<div class="bar" data-c="#d24a3c" data-v="64" style="height:22px"><span style="line-height:22px"><b style="color:#ffd76a">3&nbsp; Yeti Snowstalker</b><b>442 | 64%</b></span></div>
+<div class="bar" data-c="#3fa9f5" data-v="0" style="height:6px;margin-top:2px"></div>
+</div></div>
+
+</div></div>
+
+
+<div class="pick">
+<label for="pBar">Bar texture<select id="pBar">
+<option value="r4:auto">The look's own (new looks)</option>
+<optgroup label="Holo"><option value="h:gloss">Glossy, lit leading edge</option><option value="h:segmented">Segmented</option><option value="h:scanline">Scanline</option><option value="h:chevron">Chevron</option><option value="h:glow">Soft inner glow</option></optgroup>
+</select></label>
+<label for="pAcc">Accent (holo looks)<select id="pAcc"><option value="own">Look's own colour</option><option value="class">Class colour (Medic)</option></select></label>
+<label for="pBg">Scene<select id="pBg"><option value="snow">Northern Wilds</option><option value="lair">Stormtalon's Lair</option></select></label>
+</div>
+</div>
+
+<section class="band"><div class="wrap">
+<h2>Each new look at full size, animated</h2>
+<p class="note">The guide and the meter at about one and a half times the game's pixel size on a laptop.</p>
+<div id="closeups"></div>
+</div></section>
+
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>How the animations work in the game</h2>
+<ul>
+<li>A WildStar sprite can hold several frames: <code>&lt;Sprite Name="..." Cycle="1"&gt;</code> with one <code>&lt;Frame Texture="..." x0..x5 y0..y5 Duration="0.1" StartColor="white" EndColor="white"/&gt;</code> per frame. The frames here are stacked in one sheet; each <code>&lt;Frame&gt;</code> points at its own rectangle. <code>Cycle="1"</code> loops them.</li>
+<li>The six x and y values per frame are the 9-slice lines (outer edge, corner line, centre, centre, corner line, outer edge), so an animated border frame stretches like a still one.</li>
+<li>Energy flow is the bar's flow texture scrolled 32 px per frame (8 frames, 0.1 s each). The sparkle is 8 frames at the bar's leading edge, a child moved with the bar's value. The shimmer is 10 sweep frames and a 6-frame rest. The pulse and the underline are 8 frames each of baked strength.</li>
+<li>The game can also fade a frame between StartColor and EndColor on its own; the mock doesn't use that, so what you see is only the baked frames.</li>
+<li>Everything else follows the earlier rules: baked glows, 9-slice borders, tiled panels, child sprites, and a multiply tint for the class colour on bars.</li>
+</ul>
+</div></section>
+</main>
+
+<script>
+{
+const R4=[{"id": "crystal", "a1": "#B044FF", "a2": "#26F6F0", "fw": 106, "fh": 115, "sx": 48, "sy": 53, "lx": 19, "ly": 22, "ox": 6, "oy": 12, "minh": 62, "v": {"frame": {"w": 106, "h": 115, "sx": 48, "sy": 53, "lx": 19, "ly": 22, "ox": 6, "oy": 12, "minh": 62}, "frame-sm": {"w": 47, "h": 51, "sx": 21, "sy": 23, "lx": 8, "ly": 10, "ox": 3, "oy": 5, "minh": 26}, "frame-xs": {"w": 25, "h": 27, "sx": 11, "sy": 12, "lx": 4, "ly": 5, "ox": 2, "oy": 3, "minh": 14}}, "cw2": 32, "ch2": 21, "name": "Astral Crystal"}, {"id": "neon", "a1": "#FF19D3", "a2": "#18F6FF", "fw": 77, "fh": 75, "sx": 35, "sy": 34, "lx": 15, "ly": 22, "ox": 3, "oy": 8, "minh": 24, "v": {"frame": {"w": 77, "h": 75, "sx": 35, "sy": 34, "lx": 15, "ly": 22, "ox": 3, "oy": 8, "minh": 24}, "frame-sm": {"w": 46, "h": 45, "sx": 21, "sy": 21, "lx": 9, "ly": 13, "ox": 2, "oy": 5, "minh": 16}, "frame-xs": {"w": 35, "h": 34, "sx": 16, "sy": 16, "lx": 7, "ly": 10, "ox": 1, "oy": 4, "minh": 12}}, "name": "Neon Circuit"}, {"id": "obsidian", "a1": "#F5B34A", "a2": "#FF6A16", "fw": 118, "fh": 125, "sx": 54, "sy": 58, "lx": 14, "ly": 21, "ox": 6, "oy": 14, "minh": 74, "v": {"frame": {"w": 118, "h": 125, "sx": 54, "sy": 58, "lx": 14, "ly": 21, "ox": 6, "oy": 14, "minh": 74}, "frame-sm": {"w": 44, "h": 47, "sx": 20, "sy": 22, "lx": 5, "ly": 8, "ox": 2, "oy": 5, "minh": 28}, "frame-xs": {"w": 24, "h": 25, "sx": 11, "sy": 12, "lx": 3, "ly": 4, "ox": 1, "oy": 3, "minh": 16}}, "cw2": 38, "ch2": 19, "name": "Gilded Obsidian"}];
+const H='img/h/',O='img/tex/',F='img/f2/',M='img/m2/',X='img/r4/';
+const rows=[['Kessa','#a46ef0','15.8k','245',100],['Brannoc','#c63b33','13.1k','203',83],['Medcheck','#9ccc3c','12.2k','189',77],['Lio','#6ac6ff','9.4k','146',59],['Vex','#ffb030','6.0k','93',38]];
+const r4=Object.fromEntries(R4.map(c=>[c.id,c]));
+const fam=L=>r4[L]?'r4':{full:'h',clean:'h',tactical:'h',flat:'f2',metal:'m2'}[L];
+const defBar={full:'h:gloss',clean:'h:scanline',tactical:'h:segmented',flat:'f2:gloss',metal:'m2:console'};
+const hpanel={clean:['grid-fine'],full:['sheen','scanlines','grid-hex'],tactical:['grid-tactical']};
+const bracket={clean:56,full:64,tactical:64};
+const accOwn={h:'#31fcf6',f2:'#3fb7f5',m2:'#ffb000'},accClass='#9ccc3c';
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let paused=reduce,before=false;
+const fillRows=s=>s.querySelectorAll('.mrows').forEach(m=>m.innerHTML=rows.map((r,i)=>`<div class="bar" data-c="${r[1]}" data-v="${r[4]}"><span><b>${i+1}. ${r[0]}</b><b>${r[2]} (${r[3]})</b></span></div>`).join(''));
+const st=$('stage');fillRows(st);
+// close-ups: the guide and meter for each new look
+const stages=[{el:st,box:$('box'),w:960}];
+R4.forEach(c=>{
+  const wrap=document.createElement('div');wrap.className='cu';
+  wrap.innerHTML=`<h3>${c.name}</h3><div class="close"><div class="box" style="min-width:760px;aspect-ratio:850/390"><div class="stage" style="width:850px;height:390px"></div></div></div>`;
+  $('closeups').appendChild(wrap);
+  const s2=wrap.querySelector('.stage'),g=st.querySelector('[data-w=guide]').cloneNode(true),m=st.querySelector('[data-w=meter]').cloneNode(true);
+  g.style.left='24px';g.style.top='26px';m.style.left='574px';m.style.top='26px';s2.append(g,m);
+  stages.push({el:s2,box:wrap.querySelector('.box'),w:850,fixed:c.id});
+});
+const fit=()=>stages.forEach(s=>s.el.style.transform=`scale(${s.box.clientWidth/s.w})`);
+const ro=new ResizeObserver(fit);stages.forEach(s=>ro.observe(s.box));
+function deco(w,cls,src,css){const d=document.createElement('i');d.className='deco '+cls;if(src)d.style.backgroundImage=`url(${src})`;Object.assign(d.style,css);w.appendChild(d);return d}
+const anim=(el,n,ms,kind)=>{el.dataset.n=n;el.dataset.ms=ms;el.dataset.k=kind||'bg';el.classList.add('anim');el.style.setProperty('--h',n*100+'%')};
+function paint(s,L,barSel,A,bg){
+  const f=before?'':fam(L),[bf0,bk0]=barSel.split(':'),c=r4[L];
+  const bf=bf0==='r4'?(f==='r4'?'r4':defBar[L].split(':')[0]):bf0,bk=bf0==='r4'?(f==='r4'?'bar':defBar[L].split(':')[1]):bk0;
+  const ha=H+(A==='own'?'cyan':'class')+'/',fa=F+A+'/',ma=M+A+'/';
+  const acc=before?'#3fb7f5':f==='r4'?c.a1:A==='own'?accOwn[f]:accClass;
+  s.style.backgroundImage=`url(img/bg-${bg}.jpg)`;
+  s.querySelectorAll('.win').forEach(w=>{
+    w.querySelectorAll(':scope>.deco').forEach(d=>d.remove());
+    const sm=w.classList.contains('sm');
+    w.classList.toggle('m2',f==='m2');
+    ['borderImageSlice','borderImageWidth','borderImageOutset','borderWidth','margin','backgroundRepeat','backgroundSize','backgroundColor','backgroundClip','backgroundOrigin'].forEach(p=>w.style[p]='');
+    if(before){w.style.borderImageSource=`url(${O}border-plain.png)`;w.style.backgroundImage=`url(${O}panel-plain.png)`;if(sm){w.style.borderImageSlice='16';w.style.borderImageWidth='16px';w.style.borderImageOutset='8px'}return}
+    if(f==='h'){
+      w.style.borderImageSource=`url(${ha}${sm?'small':'border'}-${L}.png)`;
+      w.style.backgroundImage=sm?'none':hpanel[L].map(p=>`url(${H}${p==='sheen'||p==='scanlines'?'':ha.slice(H.length)}${p}.png)`).join(',');
+      w.style.backgroundRepeat=sm?'':hpanel[L].map(p=>p==='sheen'?'no-repeat':'repeat').join(',');
+      if(sm)w.style.backgroundColor='#0b1114';
+      if(!sm){const z=bracket[L];
+        [['tl',{top:'-12px',left:'-12px'}],['tr',{top:'-12px',right:'-12px'}],['bl',{bottom:'-12px',left:'-12px'}],['br',{bottom:'-12px',right:'-12px'}]].forEach(([k,p])=>deco(w,'',`${ha}bracket-${L}-${k}.png`,Object.assign({width:z+'px',height:z+'px',backgroundSize:z+'px'},p)));
+        if(L==='tactical'){deco(w,'',`${ha}ticks.png`,{width:'96px',height:'6px',top:'-8px',left:'calc(50% - 48px)'});deco(w,'',`${ha}ticks.png`,{width:'96px',height:'6px',bottom:'-8px',left:'calc(50% - 48px)',transform:'scaleY(-1)'})}}
+    }else if(f==='f2'){
+      w.style.borderImageSource=`url(${fa}${sm?'small':'border'}.png)`;
+      w.style.backgroundImage=sm?`url(${F}grain.png)`:`url(${F}vignette.png),url(${F}grain.png)`;
+      w.style.backgroundRepeat=sm?'repeat':'no-repeat,repeat';w.style.backgroundSize=sm?'':'100% 100%,auto';
+    }else if(f==='m2'){
+      w.style.borderImageSource=`url(${ma}${sm?'small':'border'}.png)`;
+      w.style.backgroundImage=`url(${M}recess.png)`;w.style.backgroundRepeat='repeat';
+      if(!sm){[['top','left'],['top','right'],['bottom','left'],['bottom','right']].forEach(([v,hh])=>deco(w,'',`${M}screw.png`,{width:'11px',height:'11px',backgroundSize:'11px',[v]:'-11px',[hh]:'-11px'}));
+        deco(w,'',`${M}hazard.png`,{height:'6px',left:'24px',right:'24px',bottom:'-9px',backgroundRepeat:'repeat-x',backgroundSize:'auto 6px'})}
+    }else{ // a new look: a 9-slice frame cut from the painting, a tiled panel, centre ornaments, a pulsing edge and a shimmer
+      // pick the largest frame whose corners fit the window's height (as the game build will)
+      const d=X+L+'/',bw=sm?2:3,hh=parseFloat(w.style.height)||w.clientHeight,vn=[['frame',60],['frame-sm',24],['frame-xs',0]].find(([n,t])=>hh>=Math.max(t,c.v[n].minh))?.[0]||'frame-xs',g=c.v[vn],ly=g.ly,lx=g.lx;
+      w.style.borderImageSource=`url(${d}${vn}.png)`;w.style.borderImageSlice=`${g.sy} ${g.sx}`;
+      w.style.borderImageWidth=`${g.sy}px ${g.sx}px`;w.style.borderImageOutset=`${ly-bw}px ${lx-bw}px`;
+      w.style.borderWidth=bw+'px';w.style.margin=-bw+'px';w.style.backgroundImage=`url(${d}panel.png)`;w.style.backgroundRepeat='repeat';w.style.backgroundClip='border-box';
+      const ps=vn==='frame'?'':'sm-',p=deco(w,'r4f pulse','',{inset:-bw+'px',border:(ps?8:12)+'px solid transparent',borderImageSlice:ps?'16':'32',borderImageWidth:(ps?8:12)+'px',zIndex:2});
+      p.dataset.n=8;p.dataset.ms=180;p.dataset.k='pulse';p.dataset.src=d+(ps?'pulse-sm-':'pulse-');
+      if(!sm){
+        if(c.cw2){deco(w,'r4f',`${d}centre-t.png`,{width:c.cw2+'px',height:c.ch2+'px',top:-ly+'px',left:`calc(50% - ${c.cw2/2}px)`,zIndex:3});
+          deco(w,'r4f',`${d}centre-b.png`,{width:c.cw2+'px',height:c.ch2+'px',bottom:-ly+'px',left:`calc(50% - ${c.cw2/2}px)`,zIndex:3})}
+        anim(deco(w,'r4f',`${d}shim-sheet.png`,{top:Math.round(-(ly-g.oy)/2-5-bw)+'px',left:g.sx+'px',right:g.sx+'px',height:'10px',zIndex:4}),16,90);
+      }
+    }
+  });
+  s.querySelectorAll('.hd').forEach(h=>{
+    h.classList.remove('cap','plate');h.querySelectorAll('.led,.breath').forEach(x=>x.remove());
+    ['borderWidth','borderImageSlice','borderImageWidth','position'].forEach(p=>h.style[p]='');
+    h.style.background=before?`url(${O}header-plain.png)`:'none';h.style.color=f==='r4'&&L!=='obsidian'?'#fff':acc; // bright plates take white titles
+    if(before){h.style.borderImageSource='none';return}
+    if(f==='r4'){
+      // a title strip with buttons takes the small strip (narrow caps) so the buttons have room
+      const hs=!!h.querySelector('.btn');
+      h.style.borderImageSource=`url(${X}${L}/header${hs?'-sm':''}.png)`;h.style.borderImageSlice=hs?'0 32 fill':'0 64 fill';h.style.borderImageWidth=hs?'0 20px':'0 40px';
+      h.style.borderWidth=hs?'0 14px':'0 28px';h.style.position='relative';
+      h.firstElementChild.style.marginLeft=hs?'0':'-14px';h.lastElementChild.style.marginRight=hs?'0':'-14px';
+      const b=document.createElement('i');b.className='breath r4f';Object.assign(b.style,{left:hs?'-14px':'-28px',right:hs?'-14px':'-28px',bottom:'-4px',height:'8px',backgroundImage:`url(${X}${L}/breath-sheet.png)`});anim(b,8,160);h.appendChild(b);
+    }else{
+      h.firstElementChild.style.marginLeft='';h.lastElementChild.style.marginRight='';
+      h.classList.toggle('cap',f!=='m2');h.classList.toggle('plate',f==='m2');
+      h.style.borderImageSource=f==='h'?`url(${ha}header-${L}.png)`:f==='f2'?`url(${fa}header.png)`:`url(${M}plate.png)`;
+      if(f==='m2'){const l=document.createElement('i');l.className='led';l.style.backgroundImage=`url(${ma}led.png)`;h.prepend(l)}
+    }
+  });
+  s.querySelectorAll('.acc').forEach(x=>x.style.color=acc);
+  s.querySelectorAll('.li.sel').forEach(x=>x.style.borderColor=acc);
+  s.querySelectorAll('.btn').forEach(x=>{
+    ['borderImageSlice','borderImageWidth','background','borderWidth','padding'].forEach(p=>x.style[p]='');
+    if(f==='r4'){x.dataset.k=`${X}${L}/button`;x.style.borderImageSource=`url(${X}${L}/button-normal.png)`;x.style.borderImageSlice='4 fill';x.style.borderImageWidth='4px';x.style.borderWidth='4px';x.style.padding='0 3px';return}
+    const base=before?O+'button-flat':f==='h'?ha+'button-'+(L==='tactical'?'tactical':'clean'):f==='f2'?fa+'button':ma+'button';
+    x.dataset.k=base;x.style.borderImageSource=`url(${base}-normal.png)`;
+  });
+  s.querySelectorAll('.bar').forEach(x=>{
+    x.classList.toggle('trim',!before&&bf==='m2');
+    x.style.backgroundImage=before?`url(${O}empty-flat.png)`:f==='r4'?`url(${X}${L}/empty.png)`:f==='h'?`url(${ha}empty-grid.png)`:f==='f2'?`url(${F}empty.png)`:`url(${M}empty.png)`;
+    let fl=x.querySelector('.fill');if(!fl){fl=document.createElement('div');fl.className='fill';fl.innerHTML='<i class="edge"></i>';x.prepend(fl)}
+    x.querySelectorAll('.glass,.flow,.spk').forEach(g=>g.remove());
+    fl.style.width=x.dataset.v+'%';fl.style.backgroundColor=x.dataset.c;
+    fl.style.backgroundImage=`url(${before?O+'bar-flat':bf==='r4'?X+L+'/bar':(bf==='h'?H+'bar-':bf==='f2'?F+'bar-':M+'bar-')+bk}.png)`;
+    if(!before&&bf==='m2'){const g=document.createElement('i');g.className='glass';fl.after(g)}
+    const e=fl.querySelector('.edge'),lit=!before&&((bf==='h'&&bk==='gloss')||bf==='f2');
+    e.style.display=lit&&x.dataset.v!=='100'&&x.dataset.v!=='0'?'block':'none';e.style.backgroundImage=`url(${bf==='f2'?F:H}bar-edge.png)`;
+    if(!before&&bf==='r4'&&x.dataset.v!=='0'){
+      const fw=document.createElement('i');fw.className='flow';fw.style.backgroundImage=`url(${X}${L}/flow-sheet.png)`;anim(fw,8,100);fl.appendChild(fw);
+      if(x.dataset.v!=='100'){const k=document.createElement('i');k.className='spk';k.style.backgroundImage=`url(${X}${L}/spark-sm-sheet.png)`;anim(k,8,90);fl.appendChild(k)}
+    }
+  });
+}
+function apply(){
+  const L=$('more').dataset.l||'full',bar=$('pBar').value,A=$('pAcc').value,bg=$('pBg').value;
+  stages.forEach(s=>paint(s.el,s.fixed||L,s.fixed?'r4:auto':bar,A,bg));
+  document.querySelectorAll('.presets button[data-p]').forEach(x=>x.setAttribute('aria-pressed',String(!before&&x.dataset.p===L)));
+  $('more').value=['clean','tactical','flat','metal'].includes(L)?L:'';
+  $('before').setAttribute('aria-pressed',String(before));$('pause').setAttribute('aria-pressed',String(paused));$('pause').textContent=paused?'Play animations':'Pause animations';
+  tick(true);
+  try{localStorage.setItem('eui-look4',JSON.stringify([L,bar,A,bg]))}catch(e){}
+}
+let t0=performance.now();
+function tick(force){
+  if(paused&&!force)return;
+  const t=paused?0:performance.now()-t0;
+  document.querySelectorAll('.anim,.pulse').forEach(el=>{
+    const n=+el.dataset.n,k=Math.floor(t/ +el.dataset.ms)%n;
+    if(el.dataset.k==='pulse')el.style.borderImageSource=`url(${el.dataset.src}${paused?4:k}.png)`;
+    else el.style.backgroundPosition=`0 ${(paused?Math.floor(n/2):k)*100/(n-1)}%`;
+  });
+}
+const clock=setInterval(()=>tick(false),45);
+const setLook=(L,bar)=>{before=false;$('more').dataset.l=L;$('pBar').value=bar||(r4[L]?'r4:auto':defBar[L]);history.replaceState(null,'','#'+L);apply()};
+document.querySelectorAll('.presets button[data-p]').forEach(x=>x.addEventListener('click',()=>setLook(x.dataset.p)));
+$('more').addEventListener('change',()=>{if($('more').value)setLook($('more').value)});
+['pBar','pAcc','pBg'].forEach(id=>$(id).addEventListener('change',()=>{before=false;apply()}));
+$('before').addEventListener('click',()=>{before=!before;apply()});
+$('pause').addEventListener('click',()=>{paused=!paused;t0=performance.now();apply()});
+const hover=(e,s)=>{const x=e.target.closest('.btn');if(x&&x.dataset.k)x.style.borderImageSource=`url(${x.dataset.k}-${s}.png)`};
+document.addEventListener('mouseover',e=>hover(e,'hover'));document.addEventListener('mouseout',e=>hover(e,'normal'));
+let sv=null;try{sv=JSON.parse(localStorage.getItem('eui-look4'))}catch(e){}
+const h=location.hash.slice(1),known=L=>L==='full'||!!fam(L);
+const L0=known(h)?h:sv&&known(sv[0])?sv[0]:'full';
+$('more').dataset.l=L0;$('pBar').value=known(h)?(r4[h]?'r4:auto':defBar[h]):sv?sv[1]:'h:gloss';$('pAcc').value=sv?sv[2]:'own';$('pBg').value=sv?sv[3]:'snow';
+if(h==='before')before=true;
+apply();fit();
+}
+</script>
+</body>
+</html>

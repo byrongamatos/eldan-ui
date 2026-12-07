@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_UnitFrames" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI unit frames: player, target, target of target, focus, pets and mount, with cast bars, class resource and auras.">
+    <ReplaceAddon Name="TargetFrame"/>
+    <ReplaceAddon Name="CastBar"/>
+    <ReplaceAddon Name="ClassResources"/>
+    <Script Name="UnitFrames.lua"/>
+</Addon>

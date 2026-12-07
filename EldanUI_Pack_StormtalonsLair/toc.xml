@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Pack_StormtalonsLair" Version="1" APIVersion="16" Author="Eldan UI" Description="Eldan UI encounter pack for Stormtalon's Lair: timers and warnings for Blade-Wind the Invoker, Aethros and Stormtalon. Needs EldanUI_Alerts.">
+    <Script Name="Pack.lua"/>
+</Addon>

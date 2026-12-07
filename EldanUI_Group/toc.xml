@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Group" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI group and raid frames, with the group dialogs, ready check and leader options.">
+    <ReplaceAddon Name="GroupDisplay"/>
+    <ReplaceAddon Name="RaidFrameBase"/>
+    <ReplaceAddon Name="RaidFrameReady"/>
+    <Script Name="Group.lua"/>
+    <Script Name="Dialogs.lua"/>
+    <Script Name="Interrupts.lua"/>
+</Addon>

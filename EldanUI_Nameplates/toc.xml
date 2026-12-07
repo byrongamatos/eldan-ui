@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Nameplates" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI nameplates: health, cast bar with interrupt armor, threat colours and your own debuffs, with separate friendly and enemy styles.">
+    <ReplaceAddon Name="Nameplates"/>
+    <Script Name="Nameplates.lua"/>
+</Addon>

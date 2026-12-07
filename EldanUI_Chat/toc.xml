@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Chat" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI chat: tabs, short channel names, class-coloured names, timestamps, clickable links and web addresses, copy chat, history kept across reloads.">
+    <ReplaceAddon Name="ChatLog"/>
+    <Script Name="Chat.lua"/>
+</Addon>

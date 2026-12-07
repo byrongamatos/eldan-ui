@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_ActionBars" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI action bars: the ability bar, three extra bars, a utility bar, vehicle and pet bars, and the sprint and dash meter.">
+    <ReplaceAddon Name="ActionBarFrame"/>
+    <ReplaceAddon Name="ActionBarShortcut"/>
+    <ReplaceAddon Name="SprintMeter"/>
+    <ReplaceAddon Name="RecallFrame"/>
+    <ReplaceAddon Name="PathFrame"/>
+    <Script Name="ActionBars.lua"/>
+</Addon>

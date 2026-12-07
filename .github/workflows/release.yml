@@ -1,0 +1,18 @@
+# On a v* tag: run the tests, build dist/EldanUI-<version>.zip with package.sh and attach it to the release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1 zip
+      - id: zip
+        run: echo "file=$(./package.sh | tail -1)" >> "$GITHUB_OUTPUT"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "${{ steps.zip.outputs.file }}" --title "Eldan UI $GITHUB_REF_NAME" --generate-notes

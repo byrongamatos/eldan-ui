@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eldan UI</title>
+<meta name="description" content="Eldan UI: a complete, free interface for WildStar, with holo and animated looks, encounter alerts, an adventure guide and a damage meter. MIT licensed.">
+<meta property="og:title" content="Eldan UI">
+<meta property="og:description" content="A complete, free interface for WildStar. MIT licensed.">
+<meta property="og:image" content="img/hero.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%2307090b' stroke='%2331fcf6' stroke-width='2'/%3E%3Cpath d='M11 10h10M11 16h8M11 22h10M11 10v12' stroke='%2331fcf6' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a launch page for a game addon, confident and bright like the UI itself
+   IDEA the page is built from Eldan UI's own Full holo window: the same glowing line, brackets and hex grid frame every section
+   PICTURE the real in-game screenshot in a holo frame, full width under the title; then the four looks as a switcher
+   COLOUR near-black #07090b, holo cyan #31fcf6 leading, blue #3fa9f5 support, warm amber #ffb347 only for Download
+   TYPE Chakra Petch (display) + Inter (text)
+   LAYOUT nav; title across the top, screenshot beneath; facts strip; looks; modules grid; clips; install; Bezgelor; FAQ; footer. One column on phones */
+:root{color-scheme:dark;--bg:#07090b;--panel:#0c1216;--ink:#e6f1f3;--mute:#93a5ab;--acc:#31fcf6;--sup:#3fa9f5;--warm:#ffb347;--line:#1d3036}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url(img/ui-grid-hex.png) 0 0/256px;opacity:.09}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--acc)}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;line-height:1.05;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(36px,5.4vw,64px);font-weight:700;text-wrap:balance;max-width:16ch}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:600;margin-bottom:12px;text-wrap:balance}
+h3{font-size:20px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px;max-width:66ch}
+code{font-size:14px;background:#0f1a1e;border:1px solid var(--line);padding:1px 5px;overflow-wrap:anywhere}
+.band{padding:clamp(40px,6vw,88px) max(5vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+.small{font-size:14px;color:var(--mute)}
+/* the holo window: Eldan UI's own 9-slice line sprite, its corner brackets and hex grid */
+.holo{position:relative;border:16px solid transparent;border-image:url(img/ui-full-line.png) 16 / 16px / 6px;background:linear-gradient(#0b151a,#081014) padding-box}
+.holo::before{content:"";position:absolute;inset:-14px;border:28px solid transparent;border-image:url(img/ui-bracket-full.png) 64 / 28px;pointer-events:none}
+.holo>.grid{position:absolute;inset:0;background:url(img/ui-grid-hex.png) 0 0/200px;opacity:.35;pointer-events:none}
+.holo>*:not(.grid){position:relative}
+.tbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px 0 12px;padding:4px 10px;border-bottom:2px solid var(--acc);background:linear-gradient(90deg,rgba(49,252,246,.18),transparent 70%);font:600 15px "Chakra Petch",sans-serif;color:var(--acc)}
+/* nav */
+nav{position:sticky;top:0;z-index:5;background:rgba(7,9,11,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+nav .wrap{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding:8px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:10px;font:700 20px "Chakra Petch",sans-serif;color:var(--ink);text-decoration:none;margin-right:auto}
+.logo svg{width:30px;height:30px}
+nav .links{display:flex;gap:4px 16px;flex-wrap:wrap}
+nav .links a{color:var(--ink);text-decoration:none;font-size:15px;padding:10px 0}
+nav .links a:hover{color:var(--acc)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;font:600 16px "Chakra Petch",sans-serif;text-decoration:none;color:var(--acc);border:1px solid var(--acc);background:rgba(49,252,246,.06);box-shadow:0 0 18px rgba(49,252,246,.18) inset}
+.btn:hover{background:rgba(49,252,246,.16)}
+.btn.dl{color:#1a1000;background:var(--warm);border-color:var(--warm);box-shadow:0 0 24px rgba(255,179,71,.35)}
+.btn.dl:hover{background:#ffc672}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+/* hero */
+.hero{padding-bottom:28px}
+.hero .top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:34px}
+.hero .lead{font-size:18px;color:#cfe0e4}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.shot{position:relative;overflow:hidden}
+.shot .sheen{position:absolute;inset:0;background:url(img/ui-sheen.webp) 0 0/50% 100% no-repeat;mix-blend-mode:screen;opacity:.5;animation:sweep 7s linear infinite;pointer-events:none}
+@keyframes sweep{from{background-position:-60% 0}to{background-position:160% 0}}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.facts div{padding:18px 16px;border-left:1px solid var(--line)}
+.facts div:first-child{border-left:0}
+.facts b{display:block;font:700 clamp(26px,3vw,36px)/1.05 "Chakra Petch",sans-serif;color:var(--acc);white-space:nowrap}
+.facts span{font-size:14px;color:var(--mute)}
+/* looks */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.tabs button{font:600 15px "Chakra Petch",sans-serif;min-height:44px;padding:0 16px;color:var(--ink);background:#0d1418;border:1px solid var(--line);cursor:pointer}
+.tabs button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.looks{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px;align-items:start}
+/* modules */
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:30px}
+.mod{display:flex;flex-direction:column}
+.mod .pic{background:#081014 url(img/ui-grid-hex.png) 0 0/160px;border:1px solid var(--line);display:grid;place-items:center;aspect-ratio:16/10;overflow:hidden;margin-bottom:12px}
+.mod .pic img{max-height:100%;width:auto;object-fit:contain}
+.mod p{font-size:15px;color:#c8d6da}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);padding:1px 6px;margin-left:6px;vertical-align:2px;font-family:Inter,sans-serif;font-weight:500}
+.feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px 40px;align-items:center}
+.feature.flip{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.feature.flip>div:first-child{order:2}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pair img{background:#000;border:1px solid var(--line)}
+ul.ticks{list-style:none;padding:0;margin:0 0 12px}
+ul.ticks li{padding-left:22px;position:relative;margin-bottom:6px;color:#c8d6da}
+ul.ticks li::before{content:"";position:absolute;left:2px;top:.55em;width:9px;height:9px;border:2px solid var(--acc);transform:rotate(45deg)}
+/* clips */
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
+.clip video{width:100%;aspect-ratio:16/9;background:#000 center/cover;border:1px solid var(--line);display:block}
+/* install */
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:14px}
+ol.steps li{counter-increment:s;padding-left:52px;position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:-2px;width:36px;height:36px;display:grid;place-items:center;font:700 18px "Chakra Petch",sans-serif;color:var(--acc);border:1px solid var(--acc);transform:rotate(45deg) scale(.8)}
+.cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:start}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font:600 18px "Chakra Petch",sans-serif;min-height:30px}
+details p{margin-top:10px}
+.bez{background:linear-gradient(120deg,rgba(63,169,245,.14),rgba(49,252,246,.04) 60%);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+@media(max-width:860px){.hero .top,.looks,.feature,.feature.flip,.cols{grid-template-columns:minmax(0,1fr)}.feature.flip>div:first-child{order:0}}
+@media(max-width:600px){.holo{border-width:10px;border-image-width:10px}.holo::before{inset:-8px;border-width:18px;border-image-width:18px}.pair{grid-template-columns:minmax(0,1fr)}nav .links{display:none}}
+@media(prefers-reduced-motion:reduce){.shot .sheen{animation:none;opacity:0}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap">
+<a class="logo" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="#07090b" stroke="#31fcf6" stroke-width="2"/><path d="M11 10h10M11 16h8M11 22h10M11 10v12" stroke="#31fcf6" stroke-width="2.4" fill="none"/></svg>Eldan UI</a>
+<div class="links"><a href="#looks">Looks</a><a href="#modules">Modules</a><a href="#guide">Guide</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="https://github.com/byrongamatos/eldan-ui">GitHub</a></div>
+<a class="btn dl" href="https://github.com/byrongamatos/eldan-ui/releases/latest">Download</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+<div class="top">
+<div>
+<h1>A complete, holographic interface for WildStar</h1>
+</div>
+<div>
+<p class="lead">Eldan UI replaces the stock unit frames, action bars, chat, group and raid frames, nameplates, bags and more, adds boss alerts, an adventure guide and a damage meter, and dresses it all in glowing holo or animated crystal, neon and obsidian. Free and open source.</p>
+<div class="cta"><a class="btn dl" href="https://github.com/byrongamatos/eldan-ui/releases/latest">Download the latest release</a><a class="btn" href="looks/index.html">Try the looks</a></div>
+</div>
+</div>
+<figure class="holo shot" style="margin:0"><div class="grid"></div>
+<img src="img/hero.webp" width="2000" height="836" alt="The whole Eldan UI in the Full holo look in Northern Wilds: group frames, chat, character sheet, bags, damage meter, unit frames, action bars and minimap">
+<div class="sheen" aria-hidden="true"></div>
+</figure>
+<p class="small" style="margin-top:12px">A real in-game screenshot: Eldan UI in Full holo, Northern Wilds.</p>
+</div></header>
+
+<div class="wrap" style="padding:0 max(5vw,16px)">
+<div class="facts">
+<div><b>15</b><span>optional modules on one core</span></div>
+<div><b>7 looks</b><span>3 of them animated</span></div>
+<div><b>7 steps</b><span>setup wizard, every one skippable</span></div>
+<div><b>MIT</b><span>free, open source, written from scratch</span></div>
+</div>
+</div>
+
+<section class="band" id="looks"><div class="wrap">
+<h2>Pick a look: holo, crystal, neon or obsidian</h2>
+<p class="mute">Every look is a setting, from Full holo (the default) to three painted, animated skins with energy flowing through the bars and a shimmer along the edges. Clean holo, Tactical and Flat (classic) are there too, and the accent can follow your class colour.</p>
+<div class="looks">
+<div>
+<div class="tabs" role="group" aria-label="Looks" id="lookTabs">
+<button type="button" data-l="full" aria-pressed="true">Full holo</button>
+<button type="button" data-l="crystal" aria-pressed="false">Astral Crystal</button>
+<button type="button" data-l="neon" aria-pressed="false">Neon Circuit</button>
+<button type="button" data-l="obsidian" aria-pressed="false">Gilded Obsidian</button>
+</div>
+<figure class="holo" style="margin:0"><div class="grid"></div><img id="lookImg" src="img/look-full.webp" width="1200" height="905" alt="The Full holo look in the game: settings window, damage meter and player frame" loading="lazy"></figure>
+<p class="small" style="margin-top:10px">Screenshots from the game: the settings window, the damage meter and the player frame in each look.</p>
+</div>
+<div class="holo"><div class="grid"></div>
+<div class="tbar">Look settings</div>
+<ul class="ticks">
+<li><b>Window style:</b> Full holo, Clean holo, Tactical, Astral Crystal, Neon Circuit, Gilded Obsidian or Flat (classic)</li>
+<li><b>Bar texture:</b> glossy with a lit leading edge, segmented, scanline, chevron, soft glow or flat</li>
+<li><b>Accent:</b> holo cyan or your class colour</li>
+<li><b>Animations:</b> on or off</li>
+</ul>
+<a class="btn" href="looks/index.html">Open the interactive look switcher</a>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="guide" style="padding-top:0"><div class="wrap feature">
+<div>
+<h2>An adventure guide with a map of everything around you</h2>
+<p>Open it and it shows your zone: its map with a pin for every rare and elite, world boss, event, challenge, lore datacube, vendor, trainer, taxi and dungeon entrance. Each category has a toggle, and the same pins appear on the game's own zone map.</p>
+<ul class="ticks">
+<li>Every dungeon and raid, bosses in order, abilities and loot</li>
+<li>Path missions for all four paths, with done ones ticked</li>
+<li>Retail levels, drops and vendor stock, and what Bezgelor has built of each</li>
+<li>A spoiler setting that hides what you haven't discovered yet</li>
+<li>A "?" on the target frame opens the mob you're fighting</li>
+</ul>
+</div>
+<div>
+<figure class="holo" style="margin:0"><div class="grid"></div><img src="img/guide.webp" width="620" height="420" alt="The adventure guide on Northern Wilds: zone list, map with pins, category toggles and entries with their Bezgelor status" loading="lazy"></figure>
+<div class="pair" style="margin-top:12px"><img src="img/guide-retail.webp" width="1000" height="500" alt="A mob entry with retail level, rank, health, abilities and drops" loading="lazy"><img src="img/guide-holdout.webp" width="590" height="396" alt="A holdout mission page with its boss and waves" loading="lazy"></div>
+<p class="small" style="margin-top:8px">Entry pages shown in Flat (classic).</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap feature flip">
+<div>
+<h2>Boss alerts that know the fight</h2>
+<p>Build your own alerts for buffs, cooldowns, casts, health or combat events, as icons, bars, text or 3D models, and share them as text. Encounter packs add timers and warnings for whole dungeons; the Stormtalon's Lair pack is the first, and Eldan UI asks before installing one.</p>
+<ul class="ticks">
+<li>Boss cast bars with interrupt armour</li>
+<li>"Lightning Rod on you: stack" style warnings with a countdown</li>
+<li>A group interrupt tracker with exact cooldowns between Eldan UI users</li>
+</ul>
+</div>
+<div>
+<figure style="margin:0"><img src="img/pack.webp" width="820" height="500" alt="A Stormtalon's Lair fight: the Lightning Rod warning with its countdown and the Static Wave cast bar" loading="lazy" style="border:1px solid var(--line)"><figcaption>Stormtalon's Lair, with the encounter pack's warning and cast bar.</figcaption></figure>
+<div class="pair" style="margin-top:12px"><img src="img/alerts.webp" width="820" height="640" alt="The custom alerts editor" loading="lazy"><img src="img/boss.webp" width="500" height="330" alt="Boss and enemy frames" loading="lazy"></div>
+<p class="small" style="margin-top:8px">The alerts editor and boss frames, shown in Flat (classic).</p>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap feature">
+<div>
+<h2>A damage meter that shares with your group</h2>
+<p>Damage, healing, interrupts and deaths, per fight and overall, docked beside chat. A boss gets its own fight. Click a bar for the ability breakdown, or a death for the last hits before it. Group members running Eldan UI share their own totals, so everyone sees the full picture.</p>
+<p class="mute">Post sends the top five to party chat. The last 20 fights survive a reload.</p>
+</div>
+<div>
+<figure class="holo" style="margin:0"><div class="grid"></div><img src="img/meter.webp" width="450" height="200" alt="The damage meter in Full holo" loading="lazy" style="margin:0 auto"></figure>
+<div class="pair" style="margin-top:12px"><img src="img/meter-abilities.webp" width="816" height="447" alt="The meter's ability breakdown" loading="lazy"><img src="img/meter-deaths.webp" width="816" height="447" alt="The last hits before a death" loading="lazy"></div>
+<p class="small" style="margin-top:8px">The breakdown and death recap, shown in Flat (classic).</p>
+</div>
+</div></section>
+
+<section class="band" id="modules" style="padding-top:0"><div class="wrap">
+<h2>Everything else, rebuilt</h2>
+<p class="mute">Each module is its own folder: untick one on the game's Addons page and the stock window comes back. Some shots below show the Flat (classic) look.</p>
+<div class="mods">
+<article class="mod"><div class="pic"><img src="img/unitframes.webp" width="900" height="170" alt="Player and target frames" loading="lazy"></div><h3>Unit frames and cast bars<span class="tag">flat</span></h3><p>Player, target, focus, pets, boss and enemy frames, with cast bars, interrupt armour and class resources.</p></article>
+<article class="mod"><div class="pic"><img src="img/group.webp" width="420" height="460" alt="Group frames in Full holo" loading="lazy"></div><h3>Group and raid frames</h3><p>Parties and raids, ready checks, role and leader icons, and our own invite and join dialogs.</p></article>
+<article class="mod"><div class="pic"><img src="img/raid.webp" width="500" height="220" alt="Raid frames" loading="lazy"></div><h3>Raid layout<span class="tag">flat</span></h3><p>Compact raid grids with health, shields and dead or offline states at a glance.</p></article>
+<article class="mod"><div class="pic"><img src="img/actionbars.webp" width="760" height="150" alt="Action bars" loading="lazy"></div><h3>Action bars<span class="tag">flat</span></h3><p>Bars, the utility bar, vehicle and pet bars, sprint and dash, cooldown text, and a keybind mode.</p></article>
+<article class="mod"><div class="pic"><img src="img/cast.webp" width="666" height="200" alt="A cast bar with its lit leading edge" loading="lazy"></div><h3>Bars with a lit edge</h3><p>Every bar takes the look's texture, tinted by class colour, with a glowing tip that follows its value.</p></article>
+<article class="mod"><div class="pic"><img src="img/nameplates.webp" width="1100" height="380" alt="Nameplates" loading="lazy"></div><h3>Nameplates<span class="tag">flat</span></h3><p>Clean plates with cast bars and interrupt armour.</p></article>
+<article class="mod"><div class="pic"><img src="img/auras.webp" width="260" height="200" alt="Auras" loading="lazy"></div><h3>Auras<span class="tag">flat</span></h3><p>Your buffs and debuffs, and big icons for the procs you choose.</p></article>
+<article class="mod"><div class="pic"><img src="img/bags.webp" width="675" height="330" alt="The bag window in Full holo" loading="lazy"></div><h3>Bags and bank</h3><p>One bag window with sort, search, quality borders and item level; salvage and item preview.</p></article>
+<article class="mod"><div class="pic"><img src="img/chat.webp" width="450" height="270" alt="The chat panel in Full holo" loading="lazy"></div><h3>Chat and data panels</h3><p>One chat window with tabs, links, timestamps and class colours, over panels with gold, friends and frame rate.</p></article>
+<article class="mod"><div class="pic"><img src="img/minimap.webp" width="360" height="440" alt="Minimap and objective tracker" loading="lazy"></div><h3>Minimap and tracker<span class="tag">flat</span></h3><p>A square minimap with zone text and clock, and a tidy quest tracker.</p></article>
+<article class="mod"><div class="pic"><img src="img/tooltip.webp" width="600" height="120" alt="A unit tooltip" loading="lazy"></div><h3>Tooltips</h3><p>Unit tooltips with class colour, guild, level, item level and target.</p></article>
+<article class="mod"><div class="pic"><img src="img/menu.webp" width="330" height="390" alt="The game menu" loading="lazy"></div><h3>Menu and windows</h3><p>Vendor with auto-repair and junk selling, character sheet, quest log, loot rolls and toasts.</p></article>
+<article class="mod"><div class="pic"><img src="img/move.webp" width="1400" height="585" alt="Move mode with every frame labelled" loading="lazy"></div><h3>Move mode</h3><p>Drag any frame anywhere, then lock. DPS, tank and healer layouts to start from.</p></article>
+<article class="mod"><div class="pic"><img src="img/wizard.webp" width="360" height="250" alt="The setup wizard" loading="lazy"></div><h3>Setup wizard</h3><p>UI scale, look, layout, chat and action bars in seven skippable steps on first login.</p></article>
+<article class="mod"><div class="pic"><img src="img/settings.webp" width="480" height="340" alt="The settings window" loading="lazy"></div><h3>Settings and profiles</h3><p>Every module's options in one window, with profiles per character.</p></article>
+</div>
+</div></section>
+
+<section class="band" id="clips" style="padding-top:0"><div class="wrap">
+<h2>See it move</h2>
+<p class="mute">Short clips from the game. They're being recorded; until then each shows a still.</p>
+<div class="clips">
+<figure class="clip" style="margin:0"><video controls preload="none" poster="img/look-crystal.webp" aria-label="Clip: the animated looks"><source src="clips/looks.webm" type="video/webm"><source src="clips/looks.mp4" type="video/mp4"></video><figcaption>The animated looks: energy, sparks and shimmer. Clip coming soon.</figcaption></figure>
+<figure class="clip" style="margin:0"><video controls preload="none" poster="img/guide-paths.webp" aria-label="Clip: the adventure guide"><source src="clips/guide.webm" type="video/webm"><source src="clips/guide.mp4" type="video/mp4"></video><figcaption>The adventure guide: map, toggles and the target button. Clip coming soon.</figcaption></figure>
+<figure class="clip" style="margin:0"><video controls preload="none" poster="img/pack.webp" aria-label="Clip: a boss fight with alerts and the meter"><source src="clips/boss.webm" type="video/webm"><source src="clips/boss.mp4" type="video/mp4"></video><figcaption>Stormtalon with the encounter pack and the damage meter. Clip coming soon.</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band" id="install" style="padding-top:0"><div class="wrap cols">
+<div>
+<h2>Install in two minutes</h2>
+<ol class="steps">
+<li><b>Download</b> <a href="https://github.com/byrongamatos/eldan-ui/releases/latest"><code>EldanUI-&lt;version&gt;.zip</code></a> from the latest release.</li>
+<li><b>Find your add-ons folder.</b> Press Windows+R, type <code>%APPDATA%\NCSOFT\WildStar</code> and press Enter. If there's no <code>Addons</code> folder in it, make one. On Linux, Steam Deck or macOS it's the same folder inside your Wine prefix.</li>
+<li><b>Unzip</b> into <code>Addons</code>. You should see folders such as <code>Addons\EldanUI</code> and <code>Addons\EldanUI_UnitFrames</code>, each with a <code>toc.xml</code>.</li>
+<li><b>Log in.</b> The setup wizard opens the first time; every step can be skipped.</li>
+</ol>
+</div>
+<div class="holo"><div class="grid"></div>
+<div class="tbar">Good to know</div>
+<p>If the game says the add-ons are out of date: <b>Esc</b>, <b>Addons</b>, tick <b>Allow all out-of-date Addons to load</b>, then type <code>/reloadui</code>.</p>
+<p><code>/eui</code> opens the settings, <code>/eui move</code> moves frames, <code>/eui guide</code> opens the guide, <code>/eui install</code> runs the wizard again.</p>
+<p style="margin:0"><b>To remove it</b>, delete the <code>EldanUI</code> folders. The stock interface is back on the next login.</p>
+</div>
+</div></section>
+
+<section class="band bez"><div class="wrap feature">
+<div>
+<h2>Developed and tested on Bezgelor</h2>
+<p>Eldan UI is built against the 1.7.8 client and tested, fight by fight, on <a href="https://bezgelor.com">Bezgelor</a>, a community WildStar server project. The adventure guide shows what Bezgelor has built of each zone, boss and reward, and fixes found while testing go back to Bezgelor as pull requests.</p>
+<div class="cta"><a class="btn" href="https://bezgelor.com">bezgelor.com</a><a class="btn" href="https://github.com/jrimmer/bezgelor">Bezgelor on GitHub</a></div>
+</div>
+<figure class="holo" style="margin:0"><div class="grid"></div><img src="img/guide-paths.webp" width="1000" height="666" alt="Path missions in the guide with Bezgelor's status for each" loading="lazy"></figure>
+</div></section>
+
+<section class="band" id="faq"><div class="wrap cols">
+<div>
+<h2>Questions</h2>
+<details><summary>Is it free?</summary><p>Yes. Eldan UI is open source under the MIT licence, and every line and image was made for it from scratch.</p></details>
+<details><summary>Can I use only some parts?</summary><p>Yes. Each module is its own folder. Untick any of them on the game's Addons page and the stock window it replaced comes back.</p></details>
+<details><summary>Will the animations slow my game down?</summary><p>They're short sprite loops the game plays itself. If you'd rather have none, turn animations off in the look settings; nameplates never animate.</p></details>
+<details><summary>Does it work on other servers?</summary><p>It's written for the 1.7.8 client and tested on Bezgelor. The adventure guide's server status is Bezgelor's; everything else is plain client code.</p></details>
+<details><summary>Something broke. Where do I report it?</summary><p>Open an issue on <a href="https://github.com/byrongamatos/eldan-ui/issues">GitHub</a> with what you did and what you saw; a screenshot helps.</p></details>
+</div>
+<div>
+<figure class="holo" style="margin:0"><div class="grid"></div><img src="img/look-neon.webp" width="1200" height="905" alt="The Neon Circuit look" loading="lazy"></figure>
+<div class="cta" style="margin-top:22px"><a class="btn dl" href="https://github.com/byrongamatos/eldan-ui/releases/latest">Download Eldan UI</a><a class="btn" href="https://github.com/byrongamatos/eldan-ui">Source on GitHub</a></div>
+</div>
+</div></section>
+
+<footer class="band" style="padding-block:28px"><div class="wrap">
+<span>Eldan UI · MIT licence · <a href="https://github.com/byrongamatos/eldan-ui">GitHub</a> · <a href="https://github.com/byrongamatos/eldan-ui/issues">Issues</a></span>
+<span>A fan-made addon for WildStar. Not affiliated with or endorsed by NCSOFT or Carbine Studios.</span>
+</div></footer>
+
+<script>
+{
+const tabs=document.getElementById('lookTabs'),img=document.getElementById('lookImg');
+const alt={full:'The Full holo look',crystal:'The Astral Crystal look',neon:'The Neon Circuit look',obsidian:'The Gilded Obsidian look'};
+tabs.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  tabs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  img.src='img/look-'+b.dataset.l+'.webp';img.alt=alt[b.dataset.l]+': settings window, damage meter and player frame, in the game';
+});
+}
+</script>
+</body>
+</html>

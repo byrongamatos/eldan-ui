@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Meter" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI damage meter: damage, healing, interrupts and deaths for your group, per fight and overall, shared between Eldan UI users.">
+    <Script Name="Meter.lua"/>
+    <Script Name="Window.lua"/>
+</Addon>

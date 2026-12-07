@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Addon Name="EldanUI_Alerts" Version="0.1.0" APIVersion="16" Author="Eldan UI" Description="Eldan UI custom alerts: your own icons, bars, texts, textures and models that show when buffs, cooldowns, casts, health or combat events call for them.">
+    <Script Name="Triggers.lua"/>
+    <Script Name="Displays.lua"/>
+    <Script Name="Editor.lua"/>
+    <Script Name="Alerts.lua"/>
+</Addon>
