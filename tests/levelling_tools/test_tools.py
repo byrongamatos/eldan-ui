@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -469,14 +470,16 @@ class Tools(unittest.TestCase):
     def test_status_takes_the_best_evidence_client_over_run_over_sweep(self):
         sweep, report, log = self.evidence_files()
         q, m, failed = status.evidence([sweep], [report + '=eeeeeee1'], [log + '=eeeeeee1'])
-        self.assertEqual(q[1], ('client@eeeeeee1', 'walk7'))  # the walk beats the sweep
+        walk = recording.rec_id(log)  # the log's hash, not its file name (a name may carry a review round)
+        self.assertRegex(walk, '^[0-9a-f]{10}$')
+        self.assertEqual(q[1], ('client@eeeeeee1', walk))  # the walk beats the sweep
         self.assertEqual(q[2], ('run@eeeeeee1', None))  # the bot run beats the sweep
-        self.assertEqual(m[77], ('client@eeeeeee1', 'walk7'))
+        self.assertEqual(m[77], ('client@eeeeeee1', walk))
         self.assertEqual(failed, {3, 9})
         # A public event won in the walk sets its step, never a path mission of the same number.
         src = {'bez': 'eeeeeee1', 'v': 1, 'steps': [step('event', e=30, ok='broken:K5'), step('path', m=30)]}
         out = status.update(src, q, m, failed, 'eeeeeee1')
-        self.assertEqual([(x['ok'], x.get('rec')) for x in src['steps']], [('client@eeeeeee1', 'walk7'), ('untested', None)])
+        self.assertEqual([(x['ok'], x.get('rec')) for x in src['steps']], [('client@eeeeeee1', walk), ('untested', None)])
         self.assertIn('event 30: broken:K5 -> client@eeeeeee1 (no longer broken)', out)
         q, _, failed = status.evidence([sweep])
         self.assertEqual(q[1][0], 'sweep@eeeeeee1')  # a stuck bot run is no evidence either way
@@ -686,6 +689,8 @@ class Tools(unittest.TestCase):
             src = json.load(f)
         self.assertEqual((src['w'], src['bez'], len(src['steps'])), (7, 'abcdef12', 5))
         self.assertEqual(check.check_head(src), [])
+        self.assertNotIn('walk8', json.dumps(src))  # the log's file name is not in the route: its hash is
+        self.assertEqual({s['rec'] for s in src['steps']}, {recording.rec_id(log)})
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             recording.main([log, '--faction', 'exile', '--band', '1-15', '--out', out])
         with contextlib.redirect_stdout(io.StringIO()):
@@ -726,6 +731,33 @@ io.write(LV:RecText())
                          [('accept', 5, None, [12, 0, -8], 7), ('obj', 5, 1, [30, 0, -8], 7),
                           ('turnin', 5, None, [30, 0, -8], 7), ('path', 77, None, [30, 0, -8], 7),
                           ('event', 154, None, [30, 0, -8], 7)])
+
+
+# A review round's tag ("review r" and a number, a round number and "#" a finding, a recording named by its round) is
+# a private plan's reference: none in any file the repository holds.
+ROUND = re.compile(r'review r\d+|\(r\d+ #\d+\)|\br\d+[a-z]?-recording')
+
+
+class PublicFiles(unittest.TestCase):
+    def test_no_review_round_tags_in_the_repository(self):
+        root = os.path.join(HERE, '..', '..')
+        r = subprocess.run(['git', '-C', root, 'ls-files', '-z'], capture_output=True, text=True)
+        if r.returncode != 0:
+            self.skipTest('not a git checkout')  # a package: its files are checked where they are made
+        hits = []
+        for name in filter(None, r.stdout.split('\0')):
+            try:
+                with open(os.path.join(root, name), encoding='utf-8') as f:
+                    text = f.read()
+            except (UnicodeDecodeError, IsADirectoryError, FileNotFoundError):
+                continue  # art, or a file deleted in the work tree
+            hits += ['%s:%d' % (name, text.count('\n', 0, m.start()) + 1) for m in ROUND.finditer(text)]
+        self.assertEqual(hits, [])
+
+    def test_the_rule_finds_each_form(self):
+        for text in ('(review r' + '2 #6)', 'levelling-r' + '7b-recording-x', 'per r' + '3 #11 (r' + '3 #11)'):
+            self.assertTrue(ROUND.search(text), text)
+        self.assertIsNone(ROUND.search('client check: a done objective, r2-d2, review rules'))
 
 
 if __name__ == '__main__':

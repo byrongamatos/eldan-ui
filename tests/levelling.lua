@@ -705,7 +705,7 @@ LV:DoneBefore(4)
 assert(LV.current == 4, "everything before step 4 done")
 LV:Back()
 assert(LV.current == 1, "back undoes everything before here")
--- Back after playing on: the last action is stale and is not undone (review r2 #6).
+-- Back after playing on: the last action is stale and is not undone.
 states = { [1] = "completed", [2] = "accepted" }
 LV:Refresh()
 assert(LV.current == 5, "quest 1 done, quest 2 taken: on the path mission")
@@ -817,7 +817,7 @@ assert(LV.Text({ k = "event", e = 154, t = 213800 }) == "Public event: T213800",
 assert(LV.Text({ k = "event", e = 154 }) == "Public event: #154", "an event step with no name: its number: " .. LV.Text({ k = "event", e = 154 }))
 me.x, me.z = 0, 0
 
--- Tests that each guard can fail (review r1 #11).
+-- Tests that each guard can fail.
 states, objectives, missions = {}, {}, {}
 LV.st.done, LV.st.skipped, LV.st.q, LV.undo = {}, {}, {}, nil
 LV:Refresh()
@@ -1082,7 +1082,7 @@ local at = LV:Target()
 assert(at and at[1] == 10 and at[3] == 0, "the pointer at the nearest side content")
 assert(LV.Wanted(LV.route, LV.states, LV.current, 3, LV.side)[32] == "accept", "the side quest is accepted by itself too")
 -- The map pins while under-level: the nearest side content large (where the arrow points), the rest small; not the
--- gated quest's giver (review r2 #10).
+-- gated quest's giver.
 local colour2 = CColor
 CColor = { new = function(r, g, b, a) return { r, g, b, a } end }
 E.minimap = FakeMap()
@@ -1096,7 +1096,7 @@ GetXp, GetXpToCurrentLevel, GetXpToNextLevel = function() return 1300 end, funct
 LV:Refresh()
 assert(F("Sub").text == string.format(E.L.LvlUnderXp, 900), "one level to go: the XP left (1200 - 300): " .. F("Sub").text)
 GetXp, GetXpToCurrentLevel, GetXpToNextLevel = nil, nil, nil
--- A place pointed at while under-level is let go when the level step goes (review r2 #5).
+-- A place pointed at while under-level is let go when the level step goes.
 LV:Way({ 50, 0, 0 })
 me.level = 5
 LV:Refresh()
@@ -1118,7 +1118,7 @@ LV:Refresh()
 assert(not LV.wnd.shown and not LV.wndArrow.shown, "off: nothing shown")
 E.db.profile.levelling.enabled = true
 
--- Tests that each guard can fail (review r2 #11) ---------------------------------------------------------------
+-- Tests that each guard can fail ---------------------------------------------------------------
 LV.st = St()
 states, me.level = {}, 3
 LV:Refresh()

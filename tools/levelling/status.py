@@ -30,7 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import ROUTES, dump, sources  # noqa: E402
 from data import behind as git_behind  # noqa: E402
-from recording import parse  # noqa: E402
+from recording import parse, rec_id  # noqa: E402
 
 def evidence(sweeps=(), reports=(), recordings=(), faction=None):
     """({quest: (ok, rec)}, {mission: (ok, rec)}, {quest failing a sweep}), the best per quest; with `faction`, only
@@ -63,7 +63,7 @@ def evidence(sweeps=(), reports=(), recordings=(), faction=None):
                 put(quests, q['id'], 'run', commit)
     for spec in recordings:
         log, commit = spec.rsplit('=', 1)
-        rec = os.path.splitext(os.path.basename(log))[0]
+        rec = rec_id(log)
         with open(log, encoding='utf-8') as f:
             for _, kind, n, _ in parse(f):
                 if kind == 'done' and n:

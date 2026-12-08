@@ -6,11 +6,12 @@
 
 The log is one event per line (EldanUI_Levelling/Recorder.lua): accepted quests, objectives advanced, quests done
 and path missions and public events, with where the player stood. Each becomes a step at that place, in the order
-played: accept, objective (where its count last went up), turn-in, path, event; `src` "recorded", `rec` the log's file
-name. With --bez (the Bezgelor commit the walk was played on) the steps are `client@<commit>`; without, `untested`.
+played: accept, objective (where its count last went up), turn-in, path, event; `src` "recorded", `rec` the log's id
+(rec_id). With --bez (the Bezgelor commit the walk was played on) the steps are `client@<commit>`; without, `untested`.
 Marks (the player's own notes) are printed, never written: a route holds no text. The draft then goes through check.py like any source.
 """
 import argparse
+import hashlib
 import os
 import sys
 
@@ -33,6 +34,13 @@ def parse(lines):
             continue
         out.append((t, kind, nums, ' '.join(rest[n:]) if kind == 'mark' else ''))
     return out
+
+
+def rec_id(path):
+    """A recording's id in a route (`rec`): the start of its log's SHA-1, so a route names the walk without the log's file
+    name (find the log by hashing the candidates)."""
+    with open(path, 'rb') as f:
+        return hashlib.sha1(f.read()).hexdigest()[:10]
 
 
 def steps_from(events, rec, ok):
@@ -73,11 +81,11 @@ def main(argv=None):
         ap.error('%s exists; --force overwrites it' % a.out)
     with open(a.log, encoding='utf-8') as f:
         events = parse(f)
-    rec = os.path.splitext(os.path.basename(a.log))[0]
+    rec = rec_id(a.log)
     steps = steps_from(events, rec, 'client@' + a.bez if a.bez else 'untested')
     worlds = [s['w'] for s in steps]
     src = {'faction': a.faction, 'band': a.band, 'zone': 0, 'w': max(set(worlds), key=worlds.count) if worlds else 0,
-           'v': 1, 'bez': a.bez or 'unknown', 'made': 'recording ' + os.path.basename(a.log), 'steps': steps}
+           'v': 1, 'bez': a.bez or 'unknown', 'made': 'recording ' + rec, 'steps': steps}
     with open(a.out, 'w', encoding='utf-8') as f:
         f.write(dump(src))
     print('%s: %d steps from %d events' % (a.out, len(steps), len(events)))
