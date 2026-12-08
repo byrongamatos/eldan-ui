@@ -1103,6 +1103,11 @@ local keep = LV.route
 LV.route, me.level, E.db.profile.levelling.outlevel = low, 7, 3
 LV:Refresh()
 assert(LV.current == 1 and F("Sub").text == E.L.LvlGrey and F("Current").aml:find('TextColor="' .. E:Theme().textDim .. '"', 1, true), "outlevelled, kept: grey with the reason")
+E.db.profile.levelling.compact = true -- compact: the same dim, on its plain one-line window
+for _, fn in ipairs(handlers.OptionChanged or {}) do fn("levelling.compact") end
+assert(F("Current").color == E:Theme().textDim, "compact, outlevelled: grey: " .. tostring(F("Current").color))
+E.db.profile.levelling.compact = false
+for _, fn in ipairs(handlers.OptionChanged or {}) do fn("levelling.compact") end
 me.level = 3
 LV:Refresh()
 assert(F("Sub").text ~= E.L.LvlGrey and F("Current").aml:find('TextColor="' .. E:Theme().accent .. '"', 1, true), "at its level: not grey")
