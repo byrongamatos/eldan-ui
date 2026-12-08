@@ -69,6 +69,7 @@ class Data:
         self.groups = {r['ID']: r for r in self.table('TargetGroup.json')}
         self.missions = {r['ID']: r for r in self.table('path_missions.json')}
         self.episodes = {r['ID']: r for r in self.table('path_episodes.json')}
+        self.events = {r['ID']: r for r in self.table('public_events.json')}
         self.names = {r['id']: r.get('name_text_id') or 0 for r in self.table('creatures.json')}
         self.givers, self.receivers = collections.defaultdict(list), collections.defaultdict(list)
         for part in ('creatures_part1.json', 'creatures_part2.json', 'creatures_part3.json', 'creatures_part4.json'):
@@ -153,6 +154,9 @@ class Data:
             m = self.missions.get(s.get('m'))
             if m:
                 ids.append(m.get('localizedTextIdName'))
+            e = self.events.get(s.get('e'))
+            if e:
+                ids.append(e.get('localizedTextIdName'))
             ids.append(self.names.get(s.get('npc')))
         out = {self._texts.get(str(i), '').strip().lower() for i in ids if i}
         return {w for w in out if len(w) >= 4}

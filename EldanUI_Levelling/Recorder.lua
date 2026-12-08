@@ -1,10 +1,10 @@
 -- Eldan UI levelling guide: the recorder. While on, it logs a play-through for tools/levelling/recording.py: quests
 -- accepted, objectives advanced and quests done, with where you stood; level-ups, world changes, deaths, path missions
--- done, and your own marks. Saved per character; the settings page shows the log as text to copy out.
+-- done, public events won, and your own marks. Saved per character; the settings page shows the log as text to copy out.
 --
 -- One event per line: "<seconds> <kind> <numbers...>", positions as x y z w (world):
 --   accept <q> x y z w | obj <q> <index> <count> x y z w | done <q> x y z w | level <n> | world <w> | death x y z w
---   path <mission> x y z w | mark x y z w <note: the rest of the line, your words>
+--   path <mission> x y z w | event <public event> x y z w | mark x y z w <note: the rest of the line, your words>
 
 local LV = EldanUI_Levelling
 
@@ -50,6 +50,7 @@ function LV:OnDeath(tInfo)
 	self:Log("death", Here(self))
 end
 function LV:OnRecMission(mission) if mission and mission.GetId then self:Log("path", mission:GetId(), Here(self)) end end
+function LV:OnRecEvent(peEvent) self:Log("event", peEvent:GetId(), Here(self)) end
 
 -- /eui levelling record start | stop | mark <note>
 function LV:Record(str)

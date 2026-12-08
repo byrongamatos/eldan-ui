@@ -5,10 +5,10 @@
             [--bez COMMIT] [--force]
 
 The log is one event per line (EldanUI_Levelling/Recorder.lua): accepted quests, objectives advanced, quests done
-and path missions, with where the player stood. Each becomes a step at that place, in the order played: accept,
-objective (where its count last went up), turn-in, path; `src` "recorded", `rec` the log's file name. With --bez (the
-Bezgelor commit the walk was played on) the steps are `client@<commit>`; without, `untested`. Marks (the player's own
-notes) are printed, never written: a route holds no text. The draft then goes through check.py like any source.
+and path missions and public events, with where the player stood. Each becomes a step at that place, in the order
+played: accept, objective (where its count last went up), turn-in, path, event; `src` "recorded", `rec` the log's file
+name. With --bez (the Bezgelor commit the walk was played on) the steps are `client@<commit>`; without, `untested`.
+Marks (the player's own notes) are printed, never written: a route holds no text. The draft then goes through check.py like any source.
 """
 import argparse
 import os
@@ -51,6 +51,8 @@ def steps_from(events, rec, ok):
             steps.append({'k': 'turnin', 'q': n[0], 'w': n[4], 'at': n[1:4]})
         elif kind == 'path' and len(n) >= 5:
             steps.append({'k': 'path', 'm': n[0], 'w': n[4], 'at': n[1:4], 'opt': 1})
+        elif kind == 'event' and len(n) >= 5:
+            steps.append({'k': 'event', 'e': n[0], 'w': n[4], 'at': n[1:4], 'opt': 1})
         elif kind == 'mark':
             print('mark at %ds (%s): %s' % (t, ', '.join(map(str, n)), note))
     for s in steps:

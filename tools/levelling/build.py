@@ -9,7 +9,7 @@ sources.
     python3 -I tools/levelling/build.py draft <faction> <name> --world W --band B
             [--first Q,...] (--report BOT_REPORT [--zones Z,...] [--max-level N] | --quests Q,...)
             [--also-world W,...] [--sweep SWEEP_JSON] [--broken Q=CARD,...] [--broken-missions M=CARD,...]
-            [--paths] [--race Human,Granok] [--force]
+            [--paths] [--events] [--broken-events E=CARD,...] [--race Human,Granok] [--force]
         A route source from the study tables and Bezgelor's spawns: the quests in the order a Bezgelor bot run took
         and finished them (or the order given), each as accept, objective and turn-in steps at the giver's, the
         objective's and the receiver's place in world W; with --paths, the zone's path missions as optional steps
@@ -35,9 +35,11 @@ ROUTES = os.path.join(ROOT, 'tools', 'levelling', 'routes')
 OUT = os.path.join(ROOT, 'EldanUI_Levelling', 'Data')
 TOC = os.path.join(ROOT, 'EldanUI_Levelling', 'toc.xml')
 # Step fields in the order they are written (the Lua stays diffable).
-FIELDS = ('k', 'q', 'objs', 'obj', 'm', 'npc', 'nt', 't', 'item', 'lv', 'pre', 'pany', 'ql', 'ml', 'w', 'at', 'r', 'path', 'race',
+FIELDS = ('k', 'q', 'objs', 'obj', 'm', 'e', 'npc', 'nt', 't', 'item', 'lv', 'pre', 'pany', 'ql', 'ml', 'w', 'at', 'r', 'path', 'race',
           'cls', 'opt', 'src', 'ok', 'fix')
 MERGE = 30  # metres: a quest's objectives this close to each other are one step
+EVENT_REACH = 400  # metres: a public event this close to one of the zone's steps is the zone's
+WORLD_EVENT = 0  # publicEventTypeEnum of a world event
 
 
 # Build ---------------------------------------------------------------------------------------------------------------
@@ -253,6 +255,8 @@ def draft(d, a):
                 s['opt'] = 1  # no quest needs it: a side quest, skipped when outlevelled
     if a.paths:
         insert_paths(d, a, steps)
+    if a.events:
+        insert_events(d, a, steps)
     out = {'faction': a.faction, 'band': a.band, 'zone': zone_of(d, events), 'w': a.world, 'v': 1,
            'bez': d.commit(), 'made': made(a), 'steps': steps}
     if a.race:
@@ -274,13 +278,15 @@ def made(a):
         parts += ['--quests', ','.join(map(str, a.quests))]
     for flag, v in (('--first', a.first), ('--zones', a.zones), ('--max-level', a.max_level),
                     ('--also-world', a.also_world), ('--broken', a.broken), ('--broken-missions', a.broken_missions),
-                    ('--race', a.race)):
+                    ('--broken-events', a.broken_events), ('--race', a.race)):
         if v:
             parts += [flag, ','.join(map(str, v)) if isinstance(v, list) else str(v)]
     if a.sweep:
         parts += ['--sweep', os.path.basename(a.sweep)]
     if a.paths:
         parts.append('--paths')
+    if a.events:
+        parts.append('--events')
     return ' '.join(parts)
 
 
@@ -305,6 +311,38 @@ def insert_paths(d, a, steps):
         steps.insert(i + 1, s)
 
 
+def insert_events(d, a, steps):
+    """The zone's public events (top-level world events in world W, not a live event's) as optional steps after the
+    nearest step. ponytail: world events only (type 0); sub-events (11) and non-combat events (21) start from something
+    else, and their place in a route is a hand choice: add them by hand, or widen WORLD_EVENT's test if one is wanted.
+    ponytail: an event is the zone's when it lies within EVENT_REACH of one of its steps; the zone table's chains do
+    not line up with the quests' (event 154's zone 1798 goes up to 1783, Northern Wilds' quests to 35). Use the map's
+    zone regions if two zones' events ever come that close."""
+    broken = dict(b.split('=') for b in a.broken_events) if a.broken_events else {}
+    for e in sorted(d.events.values(), key=lambda e: e['ID']):
+        loc = d.locations.get(e['worldLocation2Id'])
+        if (e['worldId'] != a.world or e['publicEventIdParent'] or e.get('liveEventIdLifetime')
+                or e.get('publicEventTypeEnum', 0) != WORLD_EVENT or not loc or loc['worldId'] != a.world):
+            continue
+        p = [loc['position0'], loc['position1'], loc['position2']]
+        placed = [i for i, x in enumerate(steps) if x.get('at') and x.get('w', a.world) == a.world]
+        if not placed:
+            continue
+        i = min(placed, key=lambda i: dist(steps[i]['at'], p))
+        if dist(steps[i]['at'], p) > EVENT_REACH:
+            continue
+        s = {'k': 'event', 'e': e['ID'], 't': e['localizedTextIdName'], 'w': a.world, 'at': spot(p), 'opt': 1,
+             'src': 'derived', 'ok': 'broken:' + broken[str(e['ID'])] if str(e['ID']) in broken else 'untested'}
+        if event_level(e):
+            s['ml'] = event_level(e)  # kept (optional content stays), offered from this level on
+        steps.insert(i + 1, s)
+
+
+def event_level(e):
+    """The level a public event needs, when above 1 (its step's ml), else None."""
+    return e['minPlayerLevel'] if e.get('minPlayerLevel', 0) > 1 else None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd')
@@ -325,6 +363,8 @@ def main(argv=None):
     dr.add_argument('--broken', type=lambda s: s.split(','), default=[])
     dr.add_argument('--broken-missions', type=lambda s: s.split(','), default=[])
     dr.add_argument('--paths', action='store_true')
+    dr.add_argument('--events', action='store_true')
+    dr.add_argument('--broken-events', type=lambda s: s.split(','), default=[])
     dr.add_argument('--race', type=lambda s: s.split(','), default=[])
     a = ap.parse_args(argv)
     if a.cmd == 'draft':

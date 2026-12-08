@@ -12,7 +12,7 @@ local STRINGS = {
 	Levelling = "Levelling", LvlGuideTitle = "Levelling", LvlGuideMover = "Levelling steps", LvlArrowMover = "Levelling arrow",
 	LvlAccept = "Accept: %s", LvlTurnin = "Turn in: %s", LvlFrom = "from %s", LvlTo = "to %s",
 	LvlObjective = "%s", LvlObjectiveN = "Objective %d: %s", LvlItem = "A drop starts it: %s", LvlCall = "Answer the call: %s",
-	LvlPathStep = "Path: %s", LvlLevel = "Reach level %d", LvlGoto = "Go there", LvlNote = "Read and press Done",
+	LvlPathStep = "Path: %s", LvlEventStep = "Public event: %s", LvlEventN = "#%d", LvlLevel = "Reach level %d", LvlGoto = "Go there", LvlNote = "Read and press Done",
 	LvlQuestN = "Quest %d", LvlMissionN = "Path mission %d", LvlStep = "%s step",
 	LvlNeeds = "needs %s", LvlRetry = "failed: accept it again", LvlPathRetry = "failed: start it again", LvlReward = "Pick your reward.",
 	LvlDistance = "%d m", LvlDoneAll = "Route finished.", LvlNoRoute = "No route for this character yet.",
@@ -28,7 +28,8 @@ local STRINGS = {
 	LvlPointerArrow = "Our arrow", LvlPointerNav = "The game's waypoint", LvlPointerBoth = "Both", LvlPointerNone = "None",
 	LvlAutoAccept = "Accept route quests by themselves (hold Shift to stop it)",
 	LvlAutoTurnin = "Hand in route quests by themselves (never a reward choice)",
-	LvlPaths = "Your path's missions as side steps", LvlChallenges = "Challenges as side steps",
+	LvlPaths = "Your path's missions as side steps", LvlEvents = "Public events as side steps",
+	LvlChallenges = "Challenges as side steps",
 	LvlGroup = "Group quests", LvlXpLine = "XP line", LvlFade = "Fade in combat", LvlCompact = "Compact (one line)",
 	LvlUnderXp = "%d XP to go; side content nearby meanwhile", LvlUnderLevels = "%d levels to go; side content nearby meanwhile",
 	LvlPins = "Pins on the zone map and the minimap",
@@ -41,7 +42,7 @@ local STRINGS = {
 }
 
 LV.defaults = {
-	enabled = true, pointer = "arrow", autoAccept = true, autoTurnin = true, paths = true, challenges = false,
+	enabled = true, pointer = "arrow", autoAccept = true, autoTurnin = true, paths = true, events = true, challenges = false,
 	group = false, xp = true, fade = true, compact = false, record = false, outlevel = 3, pins = true,
 }
 
@@ -51,7 +52,7 @@ local function Cfg() return E.db.profile.levelling end
 function LV.Store(tChar)
 	tChar.levelling = tChar.levelling or {}
 	local s = tChar.levelling
-	s.done, s.skipped, s.q = s.done or {}, s.skipped or {}, s.q or {}
+	s.done, s.skipped, s.q, s.ev = s.done or {}, s.skipped or {}, s.q or {}, s.ev or {}
 	return s
 end
 
@@ -177,6 +178,7 @@ function LV.Text(s)
 		return table.concat(parts, "\n"), title
 	end
 	if s.k == "path" then return string.format(L.LvlPathStep, Get(s.t) or string.format(L.LvlMissionN, s.m or 0)) end
+	if s.k == "event" then return string.format(L.LvlEventStep, Get(s.t) or string.format(L.LvlEventN, s.e or 0)) end
 	if s.k == "level" then return string.format(L.LvlLevel, s.lv or 0) end
 	if s.k == "goto" then return L.LvlGoto end
 	if s.k == "note" then return Get(s.t) or L.LvlNote end
@@ -372,6 +374,7 @@ function LV:Options()
 		Toggle(L.LvlAutoAccept, "autoAccept"),
 		Toggle(L.LvlAutoTurnin, "autoTurnin"),
 		Toggle(L.LvlPaths, "paths"),
+		Toggle(L.LvlEvents, "events"),
 		Toggle(L.LvlChallenges, "challenges"),
 		Toggle(L.LvlGroup, "group"),
 		Toggle(L.LvlPins, "pins"),
@@ -447,6 +450,15 @@ function LV:OnHoldoutEnd(solHoldout, eReason)
 	if self.Draw then self:Draw() end
 end
 
+-- A public event ended: won (CompleteSuccess), it is kept as done (the client has no record of events won).
+function LV:OnEventEnd(peEvent, eReason)
+	local won = PublicEvent and eReason == PublicEvent.PublicEventParticipantRemoveReason_CompleteSuccess
+	if not (peEvent and self.st and won) then return end
+	self.st.ev[peEvent:GetId()] = true
+	if self.OnRecEvent then self:OnRecEvent(peEvent) end
+	self:Refresh()
+end
+
 function LV:OnMission(mission)
 	if self.OnRecMission then self:OnRecMission(mission) end
 	self:OnPathChanged()
@@ -469,7 +481,7 @@ function LV:OnLoad()
 	end
 	for ev, fn in pairs({ QuestStateChanged = "OnQuestStateChanged", QuestObjectiveUpdated = "OnObjective",
 		PlayerLevelChange = "OnLevel", ChangeWorld = "OnWorld", PlayerPathMissionComplete = "OnMission",
-		SoldierHoldoutEnd = "OnHoldoutEnd" }) do
+		SoldierHoldoutEnd = "OnHoldoutEnd", PublicEventEnd = "OnEventEnd" }) do
 		Apollo.RegisterEventHandler(ev, fn, self)
 	end
 	for _, ev in ipairs({ "PlayerPathMissionUpdate", "PlayerPathRefresh", "SetPlayerPath" }) do

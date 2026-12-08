@@ -6,7 +6,7 @@
 Fails (exit 1) on: a quest of the other faction or unknown to the client; a quest before one it needs (in the same
 band); a step that needs a position and has none; an NPC with no spawn in the step's world; a level gate lower than
 an earlier one; a level gate lower than a quest after it needs (ml); an objective index the quest does not have; quest levels (ql, ml) that are not the client's; a quest marked
-optional (opt) that a later quest of the band needs; a path mission the client does not have; a step whose
+optional (opt) that a later quest of the band needs; a path mission or public event the client does not have; a public event's ml that is not the client's minimum level; a step whose
 status is `broken:<card>` (a Bezgelor fix is still open: such a route does not ship); a status in no known form, or
 `client` without a recording; a status measured on a Bezgelor commit that does not hold the route's `bez` (older, or
 on a branch without it: re-measure it, status.py); a top-level field that is not a route field or not in its form, or a note (`tuned`, `made`) holding the
@@ -24,18 +24,18 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build import ROUTES, sources  # noqa: E402
+from build import ROUTES, event_level, sources  # noqa: E402
 from data import Data, FACTION  # noqa: E402
 
-KINDS = {'accept', 'call', 'item', 'obj', 'turnin', 'goto', 'taxi', 'kill', 'collect', 'use', 'path', 'challenge',
-         'level', 'train', 'buy', 'recall', 'group', 'branch', 'note'}
-PLACED = {'accept', 'turnin', 'goto', 'taxi', 'path', 'buy'}  # the pointer needs these places
+KINDS = {'accept', 'call', 'item', 'obj', 'turnin', 'goto', 'taxi', 'kill', 'collect', 'use', 'path', 'event',
+         'challenge', 'level', 'train', 'buy', 'recall', 'group', 'branch', 'note'}
+PLACED = {'accept', 'turnin', 'goto', 'taxi', 'path', 'event', 'buy'}  # the pointer needs these places
 SRC = {'derived', 'designed', 'reference', 'recorded', 'guess'}
 OK = re.compile(r'^(((cited:)?(bot|sweep|run)|client)@[0-9a-f]{7,40}|untested|broken:\S+)$')
 FIX = re.compile(r'^(#\d+@)?[0-9a-f]{7,40}$')  # the fix's Bezgelor commit, after its pull request; never a card id
 RACES = {'Human', 'Granok', 'Aurin', 'Draken', 'Mechari', 'Mordesh', 'Chua'}
 STRINGS = {'k', 'src', 'ok', 'fix', 'rec'}
-NUMBERS = {'q', 'obj', 'm', 'npc', 'nt', 't', 'item', 'lv', 'w', 'r', 'path', 'cls', 'opt', 'id', 'n', 'from', 'to',
+NUMBERS = {'q', 'obj', 'm', 'e', 'npc', 'nt', 't', 'item', 'lv', 'w', 'r', 'path', 'cls', 'opt', 'id', 'n', 'from', 'to',
            'od', 'ot', 'pany', 'ql', 'ml'}
 LISTS = {'objs', 'at', 'race', 'pre'}
 
@@ -175,6 +175,11 @@ def check_band(d, faction, parts):
             err('NPC %d has no spawn in world %s' % (s['npc'], s.get('w')))
         if s['k'] == 'path' and s.get('m') not in d.missions:
             err('path mission %r is not in the client' % s.get('m'))
+        if s['k'] == 'event' and s.get('e') not in d.events:
+            err('public event %r is not in the client' % s.get('e'))
+        elif s['k'] == 'event' and s.get('ml') != event_level(d.events[s['e']]):
+            err('public event %d: ml must be the level the client says it needs (%s)' % (
+                s['e'], event_level(d.events[s['e']])))
         if s['k'] == 'level':
             if s.get('lv', 0) < gate:
                 err('level gate %s is lower than the one before (%d)' % (s.get('lv'), gate))

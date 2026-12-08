@@ -5,15 +5,16 @@
 --   rt.level(), rt.path() (PlayerPathType), rt.race(name) (true when the character is of that race), rt.class()
 --   rt.mission(m)        true when the path mission is done; rt.pos() x, y, z; rt.world() the world id
 -- A route is { steps = { step, ... } }; a step's fields are in tools/levelling (build.py, check.py).
--- `st` is the character's saved record: { done = { [sig] = true }, skipped = { [sig] = true }, q = { [quest] = true } }
--- (q: quests seen completed, kept because the client may not report a quest finished long ago).
+-- `st` is the character's saved record: { done = { [sig] = true }, skipped = { [sig] = true }, q = { [quest] = true },
+-- ev = { [event] = true } } (q: quests seen completed, kept because the client may not report a quest finished long
+-- ago; ev: public events seen won, which the client keeps no record of).
 
 EldanUI_Levelling = EldanUI_Levelling or {}
 local LV = EldanUI_Levelling
 
 -- A step's key in the saved record: its kind and what it is about, and its place for steps about nothing.
 function LV.Sig(s, i)
-	local what = s.q or s.m or s.lv or ("#" .. i)
+	local what = s.q or s.m or s.e or s.lv or ("#" .. i)
 	local part = s.obj or (s.objs and table.concat(s.objs, ",")) or ""
 	return s.k .. ":" .. tostring(what) .. ":" .. tostring(part)
 end
@@ -28,6 +29,7 @@ function LV.Applies(s, rt, cfg)
 	if s.path and s.path ~= rt.path() then return false end
 	if s.cls and s.cls ~= rt.class() then return false end
 	if s.k == "path" and not cfg.paths then return false end
+	if s.k == "event" and not cfg.events then return false end
 	if s.k == "challenge" and not cfg.challenges then return false end
 	if s.k == "group" and not cfg.group then return false end
 	return true
@@ -76,6 +78,7 @@ function LV.Done(s, i, rt, st, done)
 		return true
 	end
 	if k == "path" then return rt.mission(s.m) == true end
+	if k == "event" then return (st.ev or {})[s.e] == true end
 	if k == "level" then return rt.level() >= (s.lv or 0) end
 	return false -- goto, note, train...: done when the player gets there or says so (st.done)
 end
@@ -121,7 +124,9 @@ end
 -- Every step's state: "done", "skipped" (by the player, or `auto` "outlevelled"), "blocked" (with the quest it
 -- needs), "hidden" (not for this character), or "open" (`grey` when outlevelled but kept: the chain needs it); and
 -- the current step, the first open one. Outlevelled: the quest is more than cfg.outlevel levels below the player
--- (0: never); a side quest not yet taken is skipped then, a quest the chain needs is kept.
+-- (0: never); a side quest not yet taken is skipped then, a quest the chain needs is kept. A public event above the
+-- player's level (its ml) is skipped ("underlevel") until the player reaches it, so neither the route nor the side
+-- list offers it before.
 function LV.States(route, rt, st, cfg)
 	local done = LV.Completed(route, rt, st)
 	local skipped, blocked = LV.Blocked(route, st, done)
@@ -136,6 +141,7 @@ function LV.States(route, rt, st, cfg)
 		elseif st.skipped[LV.Sig(s, i)] or (s.q and skipped[s.q]) then state = "skipped"
 		elseif s.q and blocked[s.q] then state, why = "blocked", blocked[s.q]
 		elseif over and qi.opt and rt.state(s.q) == "none" then state, auto = "skipped", "outlevelled"
+		elseif s.k == "event" and s.ml and level < s.ml then state, auto = "skipped", "underlevel"
 		else state, grey = "open", over or nil end
 		out[i] = { state = state, needs = why, auto = auto, grey = grey }
 		if state == "open" and not current then current = i end
@@ -153,7 +159,7 @@ function LV.UnderLevel(route, current, rt, st)
 	return nil
 end
 
--- Side content while under-level: open steps of side quests and path missions in this world that the player can do
+-- Side content while under-level: open steps of side quests, path missions and public events in this world that the player can do
 -- now, nearest first, at most n.
 function LV.Side(route, states, rt, n)
 	local info, level, world = LV.QuestInfo(route), rt.level(), rt.world()
@@ -161,7 +167,7 @@ function LV.Side(route, states, rt, n)
 	local out = {}
 	for i, s in ipairs(route.steps) do
 		local qi = s.q and info[s.q]
-		local side = s.k == "path" or s.k == "challenge" or (qi and qi.opt)
+		local side = s.k == "path" or s.k == "event" or s.k == "challenge" or (qi and qi.opt)
 		if states[i].state == "open" and side and s.at and s.w == world and not (qi and qi.ml and qi.ml > level) then
 			out[#out + 1] = i
 		end

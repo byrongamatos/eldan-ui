@@ -7,8 +7,8 @@
 Evidence per quest, best first: a recording walked in the real client (`client@<commit>`, with its `rec`; the log of
 EldanUI_Levelling/Recorder.lua, a quest counts when it was handed in), a Bezgelor bot run that completed it
 (`run@<commit>`; the day-one bot's report, test/support/day_one/report.ex, which names no commit: give the one it
-ran on after `=`), a coverage sweep it passed (`sweep@<commit>`); a path mission counts from a recording only. A
-step takes the best evidence for its quest (or mission); with none it keeps its status. A step marked
+ran on after `=`), a coverage sweep it passed (`sweep@<commit>`); a path mission or a public event counts from a
+recording only. A step takes the best evidence for its quest (or mission, or event); with none it keeps its status. A step marked
 `broken:<card>` stays so until evidence shows it working; then the change is printed. A step's `fix` (its commit,
 after `#<pull request>@` if any) stays while the evidence commit holds the fix; evidence on a commit without it shows
 the step works with no fix, and the fix goes. A quest that failed a sweep and has no passing evidence goes
@@ -70,6 +70,8 @@ def evidence(sweeps=(), reports=(), recordings=(), faction=None):
                     put(quests, n[0], 'client', commit, rec)
                 elif kind == 'path' and n:
                     put(missions, n[0], 'client', commit, rec)
+                elif kind == 'event' and n:
+                    put(missions, ('e', n[0]), 'client', commit, rec)  # an event: with the missions, keyed apart
     return quests, missions, failed - set(quests)
 
 
@@ -78,8 +80,9 @@ def update(src, quests, missions, failed, bez, behind=None):
     `behind(a, b)`: commit `a` does not hold `b` (True, False, or None when unknown); without it every fix stays."""
     changes, said = [], set()
     for s in src['steps']:
-        key = ('q', s['q']) if 'q' in s else ('m', s['m']) if 'm' in s else None
-        new = (quests.get(s['q']) if key[0] == 'q' else missions.get(s['m'])) if key else None
+        key = ('q', s['q']) if 'q' in s else ('m', s['m']) if 'm' in s else ('e', s['e']) if 'e' in s else None
+        new = (quests.get(s['q']) if key[0] == 'q' else missions.get(s['m']) if key[0] == 'm'
+               else missions.get(key)) if key else None
         old = s.get('ok', 'untested')
         if new:
             ok, rec = new
@@ -102,7 +105,8 @@ def update(src, quests, missions, failed, bez, behind=None):
             kept = ', with fix ' + s['fix'] if s.get('fix') else ''
             why = ' (regression: it failed the sweep)' if ok == 'untested' else \
                 ' (no longer broken%s)' % kept if old.startswith('broken:') else ''
-            changes.append('%s %s: %s -> %s%s' % ('quest' if key[0] == 'q' else 'mission', key[1], old, ok, why))
+            what = {'q': 'quest', 'm': 'mission', 'e': 'event'}[key[0]]
+            changes.append('%s %s: %s -> %s%s' % (what, key[1], old, ok, why))
     if changes:
         src['v'] = src.get('v', 1) + 1
     if src.get('bez') != bez:

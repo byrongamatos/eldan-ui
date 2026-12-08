@@ -75,11 +75,21 @@ def fixture(root):
                                                      localizedTextIdShort=8102), dict(objective(201, 2, 21), localizedTextIdFull=8201),
                                                 objective(202, 2, 22), objective(203, 2, 23),
                                                 objective(601, 2, 21)]})
-    put(client, 'world_locations.json', {'l': [{'ID': 500, 'worldId': W, 'position0': 50.0, 'position1': 0.0,
-                                                'position2': 50.0}]})
+    loc = lambda lid, x, z: {'ID': lid, 'worldId': W, 'position0': x, 'position1': 0.0, 'position2': z}  # noqa: E731
+    put(client, 'world_locations.json', {'l': [loc(500, 50.0, 50.0), loc(501, 60.0, 60.0), loc(502, 5000.0, 5000.0),
+                                               dict(loc(503, 60.0, 60.0), worldId=W2)]})
+    # Public events: 30 near the zone's steps, 31 too far, 32 a stage of 30 (a child), 33 in another world, 34 a live
+    # (holiday) event's, 35 a sub-event (type 11), 36 in this world but its location in another (503), 37 one for
+    # level 47 near the steps.
+    event = lambda eid, lid, parent=0, world=W, live=0, kind=0, level=0: {  # noqa: E731
+        'ID': eid, 'worldId': world, 'worldLocation2Id': lid, 'publicEventIdParent': parent, 'localizedTextIdName': 9030,
+        'liveEventIdLifetime': live, 'publicEventTypeEnum': kind, 'minPlayerLevel': level}
+    put(client, 'public_events.json', {'p': [event(30, 501), event(31, 502), event(32, 501, parent=30),
+                                             event(33, 501, world=W2), event(34, 501, live=14), event(35, 501, kind=11),
+                                             event(36, 503), event(37, 501, level=47)]})
     put(client, 'TargetGroup.json', {'t': []})
     put(client, 'path_missions.json', {'p': []})
-    put(client, 'texts.json', {'texts': {'9001': 'Made Up Title One', '9002': 'Made Up Title Two', '7010': 'Corporal Nobody',
+    put(client, 'texts.json', {'texts': {'9030': 'Made Up Happening', '9001': 'Made Up Title One', '9002': 'Made Up Title Two', '7010': 'Corporal Nobody',
                                          '8101': 'Find the made up crate', '8102': 'Open the crate', '8201': 'Dig',
                                          '1': 'Cancel'}})
     put(client, 'path_episodes.json', {'e': []})
@@ -369,7 +379,7 @@ class Tools(unittest.TestCase):
     def args(self, **kw):
         a = argparse.Namespace(faction='exile', name='zone', world=W, band='1-15', report=None, quests=[1, 2],
                                first=[], zones=[], max_level=0, also_world=[], sweep=None, broken=[],
-                               broken_missions=[], paths=False, race=[], force=False)
+                               broken_missions=[], paths=False, events=False, broken_events=[], race=[], force=False)
         for k, v in kw.items():
             setattr(a, k, v)
         return a
@@ -385,6 +395,30 @@ class Tools(unittest.TestCase):
         self.assertEqual((steps[0]['ql'], steps[0].get('ml'), steps[0].get('opt')), (3, None, None))  # 2 needs 1
         self.assertEqual((steps[2]['ql'], steps[2]['ml'], steps[2]['opt']), (3, 2, 1))  # nothing needs 2: a side quest
         self.assertNotIn('ql', steps[3])  # on the quest's first step only
+
+    def test_draft_adds_the_zones_top_level_public_events_only_when_asked(self):
+        self.assertNotIn('event', [s['k'] for s in build.draft(self.d, self.args())['steps']])
+        out = build.draft(self.d, self.args(events=True, broken_events=['30=K5']))
+        ev = [(i, s) for i, s in enumerate(out['steps']) if s['k'] == 'event']
+        # not 31 (too far), 32 (a stage), 33 (another world), 34 (a live event's), 35 (a sub-event), 36 (placed elsewhere)
+        self.assertEqual([s['e'] for _, s in ev], [30, 37])
+        self.assertEqual((ev[0][1].get('ml'), ev[1][1]['ml']), (None, 47))  # 37 kept, offered from level 47
+        i, s = ev[0]
+        self.assertEqual((s['at'], s['opt'], s['t'], s['ok']), ([60, 0, 60], 1, 9030, 'broken:K5'))
+        self.assertEqual(out['steps'][i - 1]['at'], [50, 0, 50])  # after the nearest step
+        self.assertIn('--events', out['made'])
+        self.assertEqual(build.draft(self.d, self.args(events=True))['steps'][i]['ok'], 'untested')
+
+    def test_an_event_step_needs_a_known_event_and_a_position(self):
+        ev = step('event', e=30, at=[60, 0, 60], opt=1)
+        self.assertEqual(self.errors(GOOD + [ev]), [])
+        self.assertError(GOOD + [dict(ev, e=99)], 'public event 99 is not in the client')
+        self.assertError(GOOD + [dict(ev, ml=5)], 'public event 30: ml must be the level the client says it needs (None)')
+        boss = step('event', e=37, at=[60, 0, 60], opt=1)
+        self.assertError(GOOD + [boss], 'public event 37: ml must be the level the client says it needs (47)')
+        self.assertEqual(self.errors(GOOD + [dict(boss, ml=47)]), [])
+        self.assertError(GOOD + [{k: v for k, v in ev.items() if k != 'at'}], 'a event step needs a position')
+        self.assertIn('made up happening', self.d.words([ev]))  # its name may not go in a note
 
     def test_draft_finds_a_receiver_in_the_next_world_only_when_asked(self):
         self.assertNotIn('turnin', [s['k'] for s in build.draft(self.d, self.args(quests=[1]))['steps']])
@@ -429,7 +463,7 @@ class Tools(unittest.TestCase):
         with open(report, 'w') as f:
             json.dump(day_one_report(), f)
         with open(log, 'w') as f:
-            f.write('12 done 1 0 0 0 100\n30 path 77 5 0 5 100\n')
+            f.write('12 done 1 0 0 0 100\n30 path 77 5 0 5 100\n40 event 30 6 0 6 100\n')
         return sweep, report, log
 
     def test_status_takes_the_best_evidence_client_over_run_over_sweep(self):
@@ -439,6 +473,11 @@ class Tools(unittest.TestCase):
         self.assertEqual(q[2], ('run@eeeeeee1', None))  # the bot run beats the sweep
         self.assertEqual(m[77], ('client@eeeeeee1', 'walk7'))
         self.assertEqual(failed, {3, 9})
+        # A public event won in the walk sets its step, never a path mission of the same number.
+        src = {'bez': 'eeeeeee1', 'v': 1, 'steps': [step('event', e=30, ok='broken:K5'), step('path', m=30)]}
+        out = status.update(src, q, m, failed, 'eeeeeee1')
+        self.assertEqual([(x['ok'], x.get('rec')) for x in src['steps']], [('client@eeeeeee1', 'walk7'), ('untested', None)])
+        self.assertIn('event 30: broken:K5 -> client@eeeeeee1 (no longer broken)', out)
         q, _, failed = status.evidence([sweep])
         self.assertEqual(q[1][0], 'sweep@eeeeeee1')  # a stuck bot run is no evidence either way
 
@@ -620,16 +659,17 @@ class Tools(unittest.TestCase):
 
     LOG = ['12 accept 5 12 0 -8 7', '20 obj 5 0 1 30 0 -8 7', 'not an event', '25 obj 5 0 2 40 0 -9 7',
            '31 mark 41 0 -9 7 the cave is closed', '40 done 5 14 0 -9 7', '41 level 4', '42 death 1 0 2 7',
-           '50 path 77 5 0 5 7', '51 obj x y']
+           '50 path 77 5 0 5 7', '51 obj x y', '60 event 30 6 0 6 7']
 
     def test_recording_turns_a_log_into_steps_in_order(self):
         events = recording.parse(self.LOG)
-        self.assertEqual(len(events), 8)  # the line that is not an event and the bad numbers are skipped
+        self.assertEqual(len(events), 9)  # the line that is not an event and the bad numbers are skipped
         self.assertEqual(events[3], (31, 'mark', [41, 0, -9, 7], 'the cave is closed'))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             steps = recording.steps_from(events, 'walk7', 'client@abcdef12')
-        self.assertEqual([(s['k'], s.get('q', s.get('m'))) for s in steps],
-                         [('accept', 5), ('obj', 5), ('turnin', 5), ('path', 77)])
+        self.assertEqual([(s['k'], s.get('q', s.get('m', s.get('e')))) for s in steps],
+                         [('accept', 5), ('obj', 5), ('turnin', 5), ('path', 77), ('event', 30)])
+        self.assertEqual((steps[4]['at'], steps[4]['opt']), ([6, 0, 6], 1))
         self.assertEqual(steps[1]['at'], [40, 0, -9])  # where the count last went up
         self.assertEqual(steps[3]['opt'], 1)
         self.assertEqual({(s['src'], s['ok'], s['rec'], s['w']) for s in steps}, {('recorded', 'client@abcdef12', 'walk7', 7)})
@@ -644,7 +684,7 @@ class Tools(unittest.TestCase):
             self.assertEqual(recording.main([log, '--faction', 'exile', '--band', '1-15', '--out', out, '--bez', 'abcdef12']), 0)
         with open(out) as f:
             src = json.load(f)
-        self.assertEqual((src['w'], src['bez'], len(src['steps'])), (7, 'abcdef12', 4))
+        self.assertEqual((src['w'], src['bez'], len(src['steps'])), (7, 'abcdef12', 5))
         self.assertEqual(check.check_head(src), [])
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             recording.main([log, '--faction', 'exile', '--band', '1-15', '--out', out])
@@ -674,6 +714,7 @@ LV:OnRecObjective(Q(5), 1)
 LV:Record("mark by the bridge")
 LV:OnQuestRecord(Q(5), 3)
 LV:OnRecMission({ GetId = function() return 77 end })
+LV:OnRecEvent({ GetId = function() return 154 end })
 LV:OnDeath()
 LV:OnRecLevel(4)
 io.write(LV:RecText())
@@ -681,9 +722,10 @@ io.write(LV:RecText())
         text = subprocess.run(['lua5.1', script], cwd=REPO, capture_output=True, text=True, check=True).stdout
         with contextlib.redirect_stdout(io.StringIO()):
             steps = recording.steps_from(recording.parse(text.splitlines()), 'r', 'untested')
-        self.assertEqual([(s['k'], s.get('q', s.get('m')), s.get('obj'), s['at'], s['w']) for s in steps],
+        self.assertEqual([(s['k'], s.get('q', s.get('m', s.get('e'))), s.get('obj'), s['at'], s['w']) for s in steps],
                          [('accept', 5, None, [12, 0, -8], 7), ('obj', 5, 1, [30, 0, -8], 7),
-                          ('turnin', 5, None, [30, 0, -8], 7), ('path', 77, None, [30, 0, -8], 7)])
+                          ('turnin', 5, None, [30, 0, -8], 7), ('path', 77, None, [30, 0, -8], 7),
+                          ('event', 154, None, [30, 0, -8], 7)])
 
 
 if __name__ == '__main__':

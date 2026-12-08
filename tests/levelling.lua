@@ -30,7 +30,7 @@ local rt = {
 	faction = function() return "exile" end, world = function() return me.world end,
 	pos = function() return me.x, 0, me.z, me.fx, me.fz end,
 }
-local cfg = { paths = true, challenges = false, group = false, autoAccept = true, autoTurnin = true }
+local cfg = { paths = true, events = true, challenges = false, group = false, autoAccept = true, autoTurnin = true }
 local function St() return { done = {}, skipped = {}, q = {} } end
 
 dofile("EldanUI_Levelling/Steps.lua")
@@ -137,6 +137,30 @@ me.class, cfg.group, cfg.challenges = 2, true, true
 s = LV.States(kinds, rt, St(), cfg)
 assert(s[1].state == "open" and s[2].state == "open" and s[3].state == "open", "that class, group quests and challenges on: shown")
 me.class, cfg.group, cfg.challenges = 1, false, false
+-- A public event: a side step, done when the character's record has it won (the client keeps none); hidden when off.
+local evRoute = { steps = { { k = "event", e = 154, t = 213800, w = 7, at = { 0, 0, 0 }, opt = 1 } } }
+st = St()
+s = LV.States(evRoute, rt, st, cfg)
+assert(s[1].state == "open", "a public event not yet won: open")
+st.ev = { [154] = true }
+s = LV.States(evRoute, rt, st, cfg)
+assert(s[1].state == "done", "a public event won: done")
+assert(LV.Sig(evRoute.steps[1], 1) == "event:154:", "an event step's key names its event: " .. LV.Sig(evRoute.steps[1], 1))
+cfg.events = false
+s = LV.States(evRoute, rt, St(), cfg)
+assert(s[1].state == "hidden", "public events off: hidden")
+cfg.events = true
+-- A public event that needs level 47: kept, but skipped (and not side content) below 47; open from 47 on.
+local bossRoute = { steps = { { k = "event", e = 169, ml = 47, w = 7, at = { 1, 0, 0 }, opt = 1 } } }
+local lv0 = me.level
+me.level = 6
+s = LV.States(bossRoute, rt, St(), cfg)
+assert(s[1].state == "skipped" and s[1].auto == "underlevel", "an event for level 47 at level 6: skipped, got " .. s[1].state)
+assert(#LV.Side(bossRoute, s, rt, 3) == 0, "an event for level 47 at level 6: not side content")
+me.level = 47
+s = LV.States(bossRoute, rt, St(), cfg)
+assert(s[1].state == "open" and #LV.Side(bossRoute, s, rt, 3) == 1, "an event for level 47 at level 47: open, side content")
+me.level = lv0
 
 -- Look-ahead and the level gate.
 s = LV.States(route, rt, St(), cfg)
@@ -312,7 +336,7 @@ Apollo.RegisterEventHandler = function(ev, fn) events[ev] = fn end
 LV:OnLoad()
 Apollo.RegisterEventHandler = registerEvent
 for ev, fn in pairs({ QuestInit = "Refresh", QuestStateChanged = "OnQuestStateChanged", QuestObjectiveUpdated = "OnObjective",
-	PlayerLevelChange = "OnLevel", ChangeWorld = "OnWorld", PlayerPathMissionComplete = "OnMission", CombatLogDeath = "OnDeath", SoldierHoldoutEnd = "OnHoldoutEnd",
+	PlayerLevelChange = "OnLevel", ChangeWorld = "OnWorld", PlayerPathMissionComplete = "OnMission", CombatLogDeath = "OnDeath", PublicEventEnd = "OnEventEnd", SoldierHoldoutEnd = "OnHoldoutEnd",
 	UnitEnteredCombat = "OnUnitEnteredCombat", Dialog_ShowState = "OnDialog_ShowState", Dialog_Close = "OnDialogClose" }) do
 	assert(events[ev] == fn and LV[fn], "the event " .. ev .. " goes to " .. fn)
 end
@@ -748,6 +772,21 @@ LV:OnDeath({ unitCaster = {} })
 LV:OnDeath({ unitCaster = GameLib.GetPlayerUnit() })
 LV:Slash("record stop")
 assert(#LV:Rec() == 1 and LV:Rec()[1]:match("^%d+ death 12 0 %-8 7$"), "the death line, the player's only: " .. tostring(LV:Rec()[1]))
+-- A public event won is kept and logged; one failed or left is not.
+local publicEvent = PublicEvent
+PublicEvent = { PublicEventParticipantRemoveReason_CompleteSuccess = 0, PublicEventParticipantRemoveReason_CompleteFailure = 1 }
+local function PE(id) return { GetId = function() return id end } end
+LV:Slash("record start")
+LV:OnEventEnd(PE(155), PublicEvent.PublicEventParticipantRemoveReason_CompleteFailure)
+assert(not LV.st.ev[155] and #LV:Rec() == 0, "a public event failed: not done, not logged")
+LV:OnEventEnd(PE(154), PublicEvent.PublicEventParticipantRemoveReason_CompleteSuccess)
+LV:Slash("record stop")
+assert(LV.st.ev[154] == true, "a public event won: kept in the character's record")
+assert(#LV:Rec() == 1 and LV:Rec()[1]:match("^%d+ event 154 12 0 %-8 7$"), "the event line: " .. tostring(LV:Rec()[1]))
+LV.st.ev[154], PublicEvent = nil, publicEvent
+-- Its words: the event's name from the game, else its number.
+assert(LV.Text({ k = "event", e = 154, t = 213800 }) == "Public event: T213800", "an event step's text: " .. LV.Text({ k = "event", e = 154, t = 213800 }))
+assert(LV.Text({ k = "event", e = 154 }) == "Public event: #154", "an event step with no name: its number: " .. LV.Text({ k = "event", e = 154 }))
 me.x, me.z = 0, 0
 
 -- Tests that each guard can fail (review r1 #11).
@@ -1087,6 +1126,9 @@ side = LV.Side(gated, done4, rt, 3)
 assert(#side == 1 and side[1] == 3, "a done side step is not side content")
 side = LV.Side(gated, gs, rt, 1)
 assert(#side == 1 and side[1] == 4, "at most n: the nearest")
+-- An open public event step in this world is side content too (the setting calls them side steps).
+side = LV.Side({ steps = { { k = "event", e = 154, t = 213800, opt = 1, w = 7, at = { 1, 0, 0 } } } }, { { state = "open" } }, rt, 3)
+assert(#side == 1 and side[1] == 1, "an open event step 1 m away: side content")
 -- The dialog takes the side content as wanted too, beyond the look-ahead.
 assert(LV.Wanted(gated, gs, 5, 3, { 3 })[32] == "accept" and LV.Wanted(gated, gs, 5, 3)[32] == nil, "side quest 32 wanted only as side content")
 -- Abandon only when the client allows it.
@@ -1140,14 +1182,16 @@ assert(#zm.wndZoneMap.objs > 0, "the new stock map window is pinned, though noth
 Apollo.GetAddon, CColor, E.minimap = getAddon, colour, nil
 LV:Refresh()
 
--- The shipped route: every step a known kind with a number for its quest, mission or level; Exile 1-15 only.
+-- The shipped route: every step a known kind with a number for its quest, mission, public event or level; Exile 1-15
+-- only.
 EldanUI_Levelling_Data = nil
 dofile("EldanUI_Levelling/Data/Exile_01-15.lua")
 local key, shipped = LV.RouteFor("exile", 1)
 assert(key == "exile:1-15" and #shipped.steps > 50, "the pilot route ships")
 assert(LV.RouteFor("exile", 20) == nil and LV.RouteFor("dominion", 3) == nil, "no route past 15 or for the Dominion yet")
 for i, step in ipairs(shipped.steps) do
-	assert(type(step.k) == "string" and (step.q or step.m or step.lv), "shipped step " .. i .. " is about a quest, mission or level")
+	assert(type(step.k) == "string" and (step.q or step.m or step.e or step.lv),
+		"shipped step " .. i .. " is about a quest, mission, public event or level")
 end
 -- A new Exile character starts on 10513, then 10527 and 10529, before 10518 (Bezgelor's new-player order; client
 -- check: the route began at 10518).
