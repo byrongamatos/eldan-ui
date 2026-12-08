@@ -332,6 +332,10 @@ local function Hook(w)
 		x.shown, x.text = false, ""
 		x.Show = function(self, b) self.shown = b end
 		x.SetText = function(self, str) self.text = str end
+		x.SetAML = function(self, aml) -- the text it shows, a line a paragraph, as SetText would have put it
+			self.aml = aml
+			self.text = aml:gsub("</P><P[^>]*>", "\n"):gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+		end
 		x.SetData = function(self, d) self.data = d end
 		x.GetData = function(self) return self.data end
 		x.SetRotation = function(self, deg) self.rotation = deg end
@@ -454,6 +458,9 @@ objectives[1][2] = nil
 -- Each objective of the current step marked done or open, live from QuestObjectiveUpdated (client check: three open
 -- marks and nothing done).
 assert(F("Current").text == "+  Do thing 0\no  Do thing 1", "the current step's objectives marked: " .. F("Current").text)
+-- Client check: the done line of the header kept the look's colour; only the rows below were green.
+assert(F("Current").aml:find('TextColor="ff6fcf6f">+  Do thing 0</P>', 1, true)
+	and F("Current").aml:find('TextColor="' .. E:Theme().accent .. '">o  Do thing 1</P>', 1, true), "the done line green, the open one the look's: " .. F("Current").aml)
 objectives[1] = { [0] = { 1, 1 }, [1] = { 37, 100 } }
 LV:OnObjective(QuestObj(1), 1)
 assert(F("Current").text == "+  Do thing 0\no  Do thing 1" and F("Count").text == "1 / 2", "37 of 100: still open")
@@ -991,6 +998,10 @@ selected, states[1], objectives[1] = {}, nil, nil
 GetXp, GetXpToCurrentLevel, GetXpToNextLevel = function() return 1300 end, function() return 1000 end, function() return 1000 end
 LV:Refresh()
 assert(F("Xp").text:find("30%", 1, true), "the XP line: 300 of the level's 1000: " .. F("Xp").text)
+GetXp = function() return 1336 end -- client check: 33.6% read 33 where the game's bar said 34
+LV:Refresh()
+assert(F("Xp").text:find("34%", 1, true), "the XP line rounds to the nearest, as the game's bar: " .. F("Xp").text)
+GetXp = function() return 1300 end
 LV.xp0 = { lv = me.level, xp = 1000, t = os.time() - 3600 } -- 300 XP in the last hour
 LV:Refresh()
 assert(F("Xp").text == string.format(E.L.LvlXpEta, me.level, 30, 300, 140), "700 XP left at 300 an hour: 140 min: " .. F("Xp").text)
@@ -1078,10 +1089,10 @@ end
 local keep = LV.route
 LV.route, me.level, E.db.profile.levelling.outlevel = low, 7, 3
 LV:Refresh()
-assert(LV.current == 1 and F("Sub").text == E.L.LvlGrey and F("Current").color == E:Theme().textDim, "outlevelled, kept: grey with the reason")
+assert(LV.current == 1 and F("Sub").text == E.L.LvlGrey and F("Current").aml:find('TextColor="' .. E:Theme().textDim .. '"', 1, true), "outlevelled, kept: grey with the reason")
 me.level = 3
 LV:Refresh()
-assert(F("Sub").text ~= E.L.LvlGrey and F("Current").color == E:Theme().accent, "at its level: not grey")
+assert(F("Sub").text ~= E.L.LvlGrey and F("Current").aml:find('TextColor="' .. E:Theme().accent .. '"', 1, true), "at its level: not grey")
 LV.route = keep
 LV:Refresh()
 -- The frame while under-level: a level step first, the side content below it, the pointer at the nearest; Skip goes on.

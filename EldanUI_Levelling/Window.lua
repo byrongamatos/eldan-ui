@@ -73,7 +73,7 @@ function LV:XpLine()
 	if not self.xp0 or self.xp0.lv ~= lv then self.xp0 = { lv = lv, xp = xp, t = now } end
 	local hours = (now - self.xp0.t) / 3600
 	local rate = hours > 0.01 and (xp - self.xp0.xp) / hours or 0
-	local pct = math.floor(share * 100)
+	local pct = math.floor(share * 100 + 0.5) -- to the nearest, as the game's XP bar (client check)
 	if rate > 0 then return string.format(L.LvlXpEta, lv, pct, math.floor(rate), math.ceil(left / rate * 60)) end
 	return string.format(L.LvlXp, lv, pct, "-")
 end
@@ -88,11 +88,17 @@ function LV:Draw()
 	local theme = E:Theme()
 	local current = G.Find(wnd, "Current")
 	local sub, count = G.Find(wnd, "Sub"), G.Find(wnd, "Count")
-	-- The step's text; in compact mode fitted to its line, the whole of it in the tooltip when cut.
-	local function Put(main, tip)
+	-- The step's text; in compact mode fitted to its line, the whole of it in the tooltip when cut. Else a line each,
+	-- a done objective's green as its row's.
+	local function Put(main, tip, color)
 		local text, cut = main, false
-		if cfg.compact then text, cut = LV.Fit(main, E.Media.font, LINE) end
-		current:SetText(text)
+		if cfg.compact then
+			text, cut = LV.Fit(main, E.Media.font, LINE)
+			current:SetText(text)
+			current:SetTextColor(color or theme.accent)
+		else
+			current:SetAML(LV.HeadAml(text, color or theme.accent))
+		end
 		local lines = {}
 		if cut then lines[1] = main end
 		if tip and tip ~= "" then lines[#lines + 1] = tip end
@@ -129,13 +135,23 @@ function LV:Draw()
 		under = need and string.format(L.LvlUnderXp, need) or string.format(L.LvlUnderLevels, gap)
 	end
 	if self.rewardPending == s.q and s.k == "turnin" then under = L.LvlReward end
-	Put(main, LV.Tip(s))
+	Put(main, LV.Tip(s), grey and theme.textDim or theme.accent)
 	sub:SetText(under or "")
 	count:SetText(LV.Count(s) or "")
 	self:DrawRows(s.under and self.side or LV.Rows(self.route, self.states, self.current, NEXT))
 	G.Find(wnd, "Xp"):SetText(cfg.xp and self:XpLine() or "")
 	self:DrawDistance()
-	current:SetTextColor(grey and theme.textDim or theme.accent)
+end
+
+-- The step header's lines in AML: each in `color`, a done objective's ("+  ") green.
+function LV.HeadAml(text, color)
+	local out = {}
+	for line in (text .. "\n"):gmatch("(.-)\n") do
+		local esc = line:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+		out[#out + 1] = string.format('<P Font="%s" TextColor="%s">%s</P>', E.Media.fontBold,
+			line:sub(1, #LV.DONE) == LV.DONE and DONE_COLOR or color, esc)
+	end
+	return table.concat(out)
 end
 
 -- The rows under the step: open steps, and blocked ones with what they need.
@@ -228,6 +244,8 @@ local function Build(self)
 	-- Room for three lines of an objective, from the top: a centred text that does not fit loses its first line.
 	kids[#kids + 1] = G.Text("Current", { 0, 0, 1, 0, 8, y, compact and -122 or -70, y + (compact and HEAD or CUR) }, "", { color = theme.accent, wrap = not compact, font = not compact and E.Media.fontBold or nil })
 	local cur = kids[#kids]
+	-- ponytail: compact stays one plain line in the step's colour; a line each in AML needs room it does not have.
+	if not compact then cur.class = "MLWindow" end
 	cur.attrs.IgnoreMouse, cur.attrs.DT_VCENTER, cur.attrs.AutoScaleTextOff = false, compact, compact
 	cur.on = { MouseButtonUp = function(w, c, eButton)
 		if w == c and eButton == GameLib.CodeEnumInputMouse.Right and self.current then self:Menu(self.current) end
