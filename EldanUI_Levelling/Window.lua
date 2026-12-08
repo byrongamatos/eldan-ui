@@ -92,7 +92,8 @@ function LV:Draw()
 	-- a done objective's green as its row's.
 	local function Put(main, tip, color)
 		local text, cut = main, false
-		if cfg.compact then
+		-- As the window was built: the compact toggle's Refresh draws before OptionChanged rebuilds it.
+		if self.builtCompact then
 			text, cut = LV.Fit(main, E.Media.font, LINE)
 			current:SetText(text)
 			current:SetTextColor(color or theme.accent)
@@ -232,6 +233,7 @@ local function Build(self)
 	if self.wnd and self.wnd:IsValid() then self.wnd:Destroy() end
 	local theme = E:Theme()
 	local compact = Cfg().compact
+	self.builtCompact = compact
 	local h = compact and HEAD + 8 or HEIGHT
 	local function Default2() local d = Default() d[8] = d[6] + h return d end
 	local kids = {

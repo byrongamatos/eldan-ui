@@ -332,9 +332,13 @@ local function Hook(w)
 		x.shown, x.text = false, ""
 		x.Show = function(self, b) self.shown = b end
 		x.SetText = function(self, str) self.text = str end
-		x.SetAML = function(self, aml) -- the text it shows, a line a paragraph, as SetText would have put it
-			self.aml = aml
-			self.text = aml:gsub("</P><P[^>]*>", "\n"):gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+		if x.node and x.node.Class == "MLWindow" then -- the client has SetAML on an MLWindow (and an EditBox) only
+			x.SetAML = function(self, aml) -- the text it shows, a line a paragraph, as SetText would have put it
+				self.aml = aml
+				self.text = aml:gsub("</P><P[^>]*>", "\n"):gsub("<[^>]*>", ""):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+			end
+		else
+			x.SetAML = function(self) error("SetAML on a " .. tostring(self.node and self.node.Class) .. ": " .. tostring(self.name)) end
 		end
 		x.SetData = function(self, d) self.data = d end
 		x.GetData = function(self) return self.data end
@@ -458,6 +462,8 @@ objectives[1][2] = nil
 -- Each objective of the current step marked done or open, live from QuestObjectiveUpdated (client check: three open
 -- marks and nothing done).
 assert(F("Current").text == "+  Do thing 0\no  Do thing 1", "the current step's objectives marked: " .. F("Current").text)
+assert(LV.HeadAml("+  A & B <x>\nC", "ff010203") == '<P Font="' .. E.Media.fontBold .. '" TextColor="ff6fcf6f">+  A &amp; B &lt;x&gt;</P>'
+	.. '<P Font="' .. E.Media.fontBold .. '" TextColor="ff010203">C</P>', "the header's text escaped for AML: " .. LV.HeadAml("+  A & B <x>\nC", "ff010203"))
 -- Client check: the done line of the header kept the look's colour; only the rows below were green.
 assert(F("Current").aml:find('TextColor="ff6fcf6f">+  Do thing 0</P>', 1, true)
 	and F("Current").aml:find('TextColor="' .. E:Theme().accent .. '">o  Do thing 1</P>', 1, true), "the done line green, the open one the look's: " .. F("Current").aml)
@@ -932,9 +938,12 @@ LV:OnUnitEnteredCombat(unit, true)
 assert(LV.wnd.opacity == 1, "the fade setting off: no fade")
 E.db.profile.levelling.fade = true
 -- Compact: the setting rebuilds the frame as one line.
+-- As Config's Set does it: the toggle's onChange (Refresh) on the old window, then OptionChanged rebuilds it.
 E.db.profile.levelling.compact = true
+LV:Refresh()
 for _, fn in ipairs(handlers.OptionChanged or {}) do fn("levelling.compact") end
 assert(F("Title") == nil and F("Current") ~= nil, "compact: one line, no title row")
+assert(F("Current").color == E:Theme().accent, "compact: the step in the look's colour: " .. tostring(F("Current").color))
 -- On the one line the step, the count and the distance each have their own part (client check: the count and the
 -- distance overlapped at the right edge).
 local parts = { F("Current").node, F("Count").node, F("Distance").node }
@@ -979,6 +988,7 @@ assert(LV.Fit("short", "f", 170) == "short" and select(2, LV.Fit("short", "f", 1
 assert(LV.Fit("ab\195\169cdef", "f", 120) == "ab...", "never cut inside a letter (UTF-8 é): " .. LV.Fit("ab\195\169cdef", "f", 120))
 Apollo.GetTextWidth = textWidth
 E.db.profile.levelling.compact = false
+LV:Refresh() -- the compact window still up: drawn as it was built (client: no SetAML on a plain window)
 for _, fn in ipairs(handlers.OptionChanged or {}) do fn("levelling.compact") end
 assert(F("Current").node.AutoScaleTextOff == "0", "not compact: three wrapped lines, as before")
 assert(F("Title") ~= nil, "back to the full frame")
@@ -1001,6 +1011,9 @@ assert(F("Xp").text:find("30%", 1, true), "the XP line: 300 of the level's 1000:
 GetXp = function() return 1336 end -- client check: 33.6% read 33 where the game's bar said 34
 LV:Refresh()
 assert(F("Xp").text:find("34%", 1, true), "the XP line rounds to the nearest, as the game's bar: " .. F("Xp").text)
+GetXp = function() return 1334 end
+LV:Refresh()
+assert(F("Xp").text:find("33%", 1, true), "33.4% reads 33, not rounded up: " .. F("Xp").text)
 GetXp = function() return 1300 end
 LV.xp0 = { lv = me.level, xp = 1000, t = os.time() - 3600 } -- 300 XP in the last hour
 LV:Refresh()
