@@ -23,17 +23,18 @@ end
 -- The response to select, or "reward" (with its quest) when the only hand-in is a reward choice, or nil. `viewing`:
 -- the dialog already shows a quest's accept or hand-in screen, so a View response is not taken (selecting it there
 -- talks to the NPC again and the server closes the window: client check, the reward screen shut as it opened).
-function LV.PickResponse(responses, wanted, cfg, viewing)
+-- `left`: quests whose screen the player left in this dialog; their View is not taken again.
+function LV.PickResponse(responses, wanted, cfg, viewing, left)
 	local R = DialogResponse
 	local reward
 	for _, r in ipairs(responses or {}) do
 		local q, t = r:GetQuestId(), r:GetType()
-		local want = wanted[q]
-		if want == "accept" and cfg.autoAccept and (t == R.DialogResponseType_QuestAccept or (t == R.DialogResponseType_ViewQuestAccept and not viewing)) then
+		local want, view = wanted[q], not viewing and not (left and left[q])
+		if want == "accept" and cfg.autoAccept and (t == R.DialogResponseType_QuestAccept or (t == R.DialogResponseType_ViewQuestAccept and view)) then
 			return r
 		end
 		if want == "turnin" and cfg.autoTurnin then
-			if t == R.DialogResponseType_ViewQuestComplete and not viewing then return r end
+			if t == R.DialogResponseType_ViewQuestComplete and view then return r end
 			if t == R.DialogResponseType_QuestComplete then
 				local id = r:GetRewardId()
 				if not id or id == 0 then return r end
@@ -47,12 +48,20 @@ end
 
 function LV:OnDialog_ShowState(eState, queCurrent)
 	self.pendingSelect = nil -- a new state: what was picked on the last one is for a screen no longer shown
+	local idQuest = queCurrent and queCurrent:GetId() or 0
+	local viewing = eState ~= nil and (eState == DialogSys.DialogState_QuestAccept or eState == DialogSys.DialogState_QuestComplete)
+	-- A quest's accept or hand-in screen left without the guide's pick (Nevermind, Escape, a reward still to pick): its
+	-- View is not taken again until the dialog closes (client check: the reward screen reopened 0.05 s after Nevermind).
+	-- ponytail: the screen's quest is queCurrent; a screen shown without one is not tracked.
+	local was = self.viewed
+	self.viewed = viewing and idQuest ~= 0 and idQuest or nil
+	self.left = self.left or {}
+	if was and was ~= self.viewed and self.picked ~= was then self.left[was] = true end
+	if was ~= self.viewed then self.picked = nil end
 	local cfg = LV.E.db.profile.levelling
 	if not (cfg.enabled and self.route and self.current) then return end
 	if not (cfg.autoAccept or cfg.autoTurnin) or Apollo.IsShiftKeyDown() then return end
-	local idQuest = queCurrent and queCurrent:GetId() or 0
-	local viewing = eState ~= nil and (eState == DialogSys.DialogState_QuestAccept or eState == DialogSys.DialogState_QuestComplete)
-	local r, q = LV.PickResponse(DialogSys.GetResponses(idQuest), LV.Wanted(self.route, self.states, self.current, 3, self.side), cfg, viewing)
+	local r, q = LV.PickResponse(DialogSys.GetResponses(idQuest), LV.Wanted(self.route, self.states, self.current, 3, self.side), cfg, viewing, self.left)
 	if r == "reward" then
 		self.rewardPending = q
 		if self.Draw then self:Draw() end
@@ -71,11 +80,14 @@ function LV:OnSelectLater()
 	self.pendingSelect = nil
 	if not p or DialogSys.GetState() ~= p[4] then return end -- the dialog moved on meanwhile
 	for _, r in ipairs(DialogSys.GetResponses(p[1]) or {}) do
-		if r:GetQuestId() == p[2] and r:GetType() == p[3] then return r:Select() end
+		if r:GetQuestId() == p[2] and r:GetType() == p[3] then
+			self.picked = p[2] -- the guide acted on this quest's screen: moving on from it is not leaving it
+			return r:Select()
+		end
 	end
 end
 
-function LV:OnDialogClose() self.pendingSelect = nil end
+function LV:OnDialogClose() self.pendingSelect, self.viewed, self.picked, self.left = nil, nil, nil, {} end
 
 function LV:OnLoadDialog()
 	Apollo.RegisterEventHandler("Dialog_ShowState", "OnDialog_ShowState", self)

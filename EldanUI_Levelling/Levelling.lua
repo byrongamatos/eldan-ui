@@ -395,6 +395,12 @@ end
 
 function LV:OnQuestStateChanged(quest, eState)
 	if quest and eState == Quest.QuestState_Completed and self.st then self.st.q[quest:GetId()] = true end
+	-- Its reward picked by hand (completed), or the quest abandoned or botched: "Pick your reward" is done with (client
+	-- check: it came back with the step after a quest reset).
+	if quest and self.rewardPending == quest:GetId() and (eState == Quest.QuestState_Completed
+		or eState == Quest.QuestState_Abandoned or eState == Quest.QuestState_Botched) then
+		self.rewardPending = nil
+	end
 	if self.OnQuestRecord then self:OnQuestRecord(quest, eState) end
 	self:Refresh()
 end

@@ -234,7 +234,7 @@ local unit = { GetLevel = function() return me.level end, GetRaceId = function()
 	GetClassId = function() return me.class end, GetFaction = function() return me.factionId or 167 end,
 	GetPosition = function() return { x = me.x, y = 0, z = me.z } end, GetFacing = function() return { x = me.fx, y = 0, z = me.fz } end }
 GameLib.GetPlayerUnit = function() return unit end
-Quest = { QuestState_Accepted = 1, QuestState_Achieved = 2, QuestState_Completed = 3, QuestState_Botched = 4 }
+Quest = { QuestState_Accepted = 1, QuestState_Achieved = 2, QuestState_Completed = 3, QuestState_Botched = 4, QuestState_Abandoned = 5 }
 local CODE = { accepted = 1, achieved = 2, completed = 3, botched = 4 }
 local abandoned, canAbandon, objText = {}, true, nil
 local function QuestObj(q)
@@ -412,9 +412,58 @@ responses = { Response(1, DialogResponse.DialogResponseType_ViewQuestComplete, 0
 	Response(1, DialogResponse.DialogResponseType_QuestComplete, 6) }
 Show(DialogSys.DialogState_QuestComplete, QuestObj(1))
 assert(#selected == 0 and F("Sub").text == "Pick your reward.", "a reward choice is never picked, nor its View on its own screen: the frame says so")
--- From the topic list the View response is what opens that screen.
+-- Another quest done leaves the line; its own quest done (the reward picked by hand) clears it.
+LV:OnQuestStateChanged(QuestObj(98), Quest.QuestState_Completed)
+assert(LV.rewardPending == 1, "another quest done: still pick your reward")
+local rewardWas = LV.rewardPending
+LV.rewardPending = 99
+LV:OnQuestStateChanged(QuestObj(99), Quest.QuestState_Completed)
+assert(LV.rewardPending == nil, "the quest done: 'Pick your reward' cleared")
+for _, st in ipairs({ "Abandoned", "Botched" }) do
+	LV.rewardPending = 99
+	LV:OnQuestStateChanged(QuestObj(99), Quest["QuestState_" .. st])
+	assert(LV.rewardPending == nil, "the quest " .. st:lower() .. ": 'Pick your reward' cleared")
+end
+LV.rewardPending = 99
+LV:OnQuestStateChanged(QuestObj(99), Quest.QuestState_Achieved)
+assert(LV.rewardPending == 99, "the quest only achieved: still pick your reward")
+LV.rewardPending = rewardWas
+-- 'Nevermind' (or Escape) on the reward screen goes back to the topic list: the guide does not open that screen again
+-- in this dialog (client check: it reopened 0.05 s later and the player could not get out), even after other screens.
+Show(DialogSys.DialogState_TopicChoice, QuestObj(1))
+assert(#selected == 0, "the reward screen left: its View is not selected again")
+Show(DialogSys.DialogState_TopicChoice, nil)
+assert(#selected == 0, "the reward screen left, a screen later: its View is still not selected")
+-- A new dialog: from the topic list the View response is what opens that screen.
+LV:OnDialogClose()
 Show(DialogSys.DialogState_TopicChoice, QuestObj(1))
 assert(#selected == 1 and selected[1][2] == DialogResponse.DialogResponseType_ViewQuestComplete, "the topic list: the hand-in's View is selected")
+-- A screen the guide acted on is not left: the same quest's View is still taken in that dialog (a quest taken and
+-- handed in at one NPC).
+LV:OnDialogClose()
+selected = {}
+local viewAndDone = responses
+responses = { Response(1, DialogResponse.DialogResponseType_QuestComplete, 0) }
+Show(DialogSys.DialogState_QuestComplete, QuestObj(1))
+assert(#selected == 1, "the hand-in with no reward choice, selected on its screen")
+responses = viewAndDone
+Show(DialogSys.DialogState_TopicChoice, QuestObj(1))
+assert(#selected == 2 and selected[2][2] == DialogResponse.DialogResponseType_ViewQuestComplete, "the guide's own screen moved on from: its View is still taken")
+-- That quest's screen shown again, now with a reward choice, and left: left this time (the guide's earlier pick is
+-- for an earlier screen).
+Show(DialogSys.DialogState_QuestComplete, QuestObj(1))
+Show(DialogSys.DialogState_TopicChoice, QuestObj(1))
+assert(#selected == 2, "the quest's screen shown again and left: its View not taken")
+-- The same screen's event twice before the guide's pick: still the guide's screen, not one left.
+LV:OnDialogClose()
+selected = {}
+responses = { Response(1, DialogResponse.DialogResponseType_QuestComplete, 0) }
+dialogState = DialogSys.DialogState_QuestComplete
+LV:OnDialog_ShowState(DialogSys.DialogState_QuestComplete, QuestObj(1))
+Show(DialogSys.DialogState_QuestComplete, QuestObj(1))
+responses = viewAndDone
+Show(DialogSys.DialogState_TopicChoice, QuestObj(1))
+assert(#selected == 2 and selected[2][2] == DialogResponse.DialogResponseType_ViewQuestComplete, "one screen's event twice, then the guide's pick: not left")
 -- The View picked on the topic list is dropped when the hand-in screen comes before the timer (with a reward choice,
 -- or Shift held, it picks nothing itself): selecting it there would shut that screen.
 selected = {}
@@ -424,12 +473,14 @@ dialogState = DialogSys.DialogState_QuestComplete
 LV:OnDialog_ShowState(DialogSys.DialogState_QuestComplete, QuestObj(1))
 LV:OnSelectLater()
 assert(#selected == 0, "a pick from the last screen is not applied to the next")
+LV:OnDialogClose() -- a new dialog (the reward screen above was left)
 dialogState = DialogSys.DialogState_TopicChoice
 LV:OnDialog_ShowState(DialogSys.DialogState_TopicChoice, QuestObj(1))
 dialogState = DialogSys.DialogState_QuestComplete -- the screen changed, no event seen yet
 LV:OnSelectLater()
 assert(#selected == 0, "the dialog's state moved on by the timer: nothing selected")
 -- A second event in the same state with Shift held: the guide stands back, the first pick too.
+LV:OnDialogClose()
 dialogState = DialogSys.DialogState_TopicChoice
 LV:OnDialog_ShowState(DialogSys.DialogState_TopicChoice, QuestObj(1))
 shift = true
@@ -445,6 +496,22 @@ selected = {}
 responses = { Response(2, DialogResponse.DialogResponseType_ViewQuestAccept), Response(2, DialogResponse.DialogResponseType_QuestAccept) }
 Show(DialogSys.DialogState_QuestAccept, nil)
 assert(#selected == 1 and selected[1][2] == DialogResponse.DialogResponseType_QuestAccept, "the accept screen: the accept, not its View")
+-- Nevermind on a wanted quest's accept screen (Shift held there, so the guide stood back), then the topic list: its
+-- View is not picked again in this dialog; in the next one it is.
+LV:OnDialogClose()
+selected = {}
+shift = true
+Show(DialogSys.DialogState_QuestAccept, QuestObj(2))
+shift = false
+responses = { Response(2, DialogResponse.DialogResponseType_ViewQuestAccept) }
+Show(DialogSys.DialogState_TopicChoice, nil)
+assert(#selected == 0, "the accept screen left: its View is not selected again")
+LV:OnDialogClose()
+Show(DialogSys.DialogState_TopicChoice, nil)
+assert(#selected == 1 and selected[1][2] == DialogResponse.DialogResponseType_ViewQuestAccept, "a new dialog: the accept's View is selected")
+LV:OnDialogClose()
+selected = {}
+dialogState = DialogSys.DialogState_QuestAccept
 -- On the timer the picked quest's response is taken, not the first of that type (another quest's listed first).
 selected = {}
 responses = { Response(2, DialogResponse.DialogResponseType_QuestAccept) }
