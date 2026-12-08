@@ -118,6 +118,17 @@ local hr = LV.Rows(hub, hs, 5, 3)
 assert(table.concat(hr, ",") == "3,4,6", "quest 40's latest two objectives done, then its hand-in: " .. table.concat(hr, ","))
 hr = LV.Rows(hub, hs, 7, 3)
 assert(table.concat(hr, ",") == "1", "on quest 41's hand-in: its objective done; quest 40's are not its own: " .. table.concat(hr, ","))
+-- A quest blocked earlier: its row, the latest done objective and still one step ahead (the hand-in).
+local bl = { steps = { { k = "obj", q = 9, obj = 0 }, { k = "obj", q = 40, obj = 0 }, { k = "obj", q = 40, obj = 1 },
+	{ k = "obj", q = 40, obj = 2 }, { k = "turnin", q = 40 } } }
+local bs = { { state = "blocked", needs = 8 }, { state = "done" }, { state = "done" }, { state = "open" }, { state = "open" } }
+hr = LV.Rows(bl, bs, 4, 3)
+assert(table.concat(hr, ",") == "3,1,5", "blocked row, latest done, hand-in still in view: " .. table.concat(hr, ","))
+-- Only done objectives and group steps: a skipped objective is not shown as done; a done group step is.
+local gr = { steps = { { k = "group", q = 40, obj = 0 }, { k = "obj", q = 40, obj = 1 }, { k = "obj", q = 40, obj = 2 },
+	{ k = "turnin", q = 40 } } }
+hr = LV.Rows(gr, { { state = "done" }, { state = "skipped" }, { state = "open" }, { state = "open" } }, 3, 3)
+assert(table.concat(hr, ",") == "1,4", "the done group step, not the skipped objective: " .. table.concat(hr, ","))
 -- Skipped, then done anyway: its follow-ups are open again, whether the client says it is done or a follow-up in the
 -- log proves it.
 states[1] = "completed"
@@ -437,6 +448,9 @@ objectives[1] = { [0] = { 1, 1 }, [1] = { 0, 100 } }
 LV:Refresh()
 assert(F("Count").text == "1 / 2", "the live count, objectives done: " .. F("Count").text)
 assert(LV.Count({ k = "obj", q = 1, obj = 1 }) == "0 / 100", "one objective: its own count")
+objectives[1][2] = { 0, 0 }
+assert(LV.Count({ k = "obj", q = 1, obj = 2 }) == nil, "one objective the log does not count: no count, not 0 / 0")
+objectives[1][2] = nil
 -- Each objective of the current step marked done or open, live from QuestObjectiveUpdated (client check: three open
 -- marks and nothing done).
 assert(F("Current").text == "+  Do thing 0\no  Do thing 1", "the current step's objectives marked: " .. F("Current").text)

@@ -215,18 +215,20 @@ function LV.Rows(route, states, current, n)
 		elseif states[i].state == "open" then out[#out + 1] = i end
 	end
 	local c = current or 0
+	local blocked
+	for i = 1, c - 1 do
+		if states[i].state == "blocked" then blocked = i break end
+	end
 	-- The current quest's objectives already done stay in view, marked, until it is handed in (the latest ones, room
-	-- left for one step ahead).
+	-- left for the blocked row and one step ahead).
 	local q = current and route.steps[current].q
 	local done = {}
 	for i = 1, c - 1 do
 		local s = route.steps[i]
 		if q and s.q == q and (s.k == "obj" or s.k == "group") and states[i].state == "done" then done[#done + 1] = i end
 	end
-	for i = math.max(1, #done - n + 2), #done do out[#out + 1] = done[i] end
-	for i = 1, c - 1 do
-		if states[i].state == "blocked" then Add(i) break end
-	end
+	for i = math.max(1, #done - (n - 1 - (blocked and 1 or 0)) + 1), #done do out[#out + 1] = done[i] end
+	if blocked then Add(blocked) end
 	for i = c + 1, #states do
 		if #out >= n then break end
 		Add(i)
