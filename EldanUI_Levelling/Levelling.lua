@@ -160,8 +160,15 @@ function LV.Title(q, t)
 	return Get(t) or string.format(L.LvlQuestN, q)
 end
 
--- The words for a step, from the game: the quest's title and objective, the NPC's name, the mission's name.
-function LV.Text(s)
+-- Whether objective i of quest q is complete (the client's count reaches what it needs).
+function LV.ObjDone(q, i)
+	local n, need = LV.rt.objective(q, i)
+	return (need or 0) > 0 and (n or 0) >= need
+end
+
+-- The words for a step, from the game: the quest's title and objective, the NPC's name, the mission's name. `marks`:
+-- each objective of a step with several marked done or open, as the rows are.
+function LV.Text(s, marks)
 	local quest = s.q and LV.Quest(s.q)
 	local title = s.q and LV.Title(s.q, s.t) or ""
 	local npc = Get(s.nt)
@@ -171,9 +178,11 @@ function LV.Text(s)
 	if s.k == "call" then return string.format(L.LvlCall, title) end
 	if s.k == "obj" or s.k == "group" then
 		local parts = {}
+		local several = marks and s.objs and #s.objs > 1
 		for _, i in ipairs(s.objs or { s.obj }) do
 			local str = quest and LV.Plain(quest:GetObjectiveDescription(i))
-			parts[#parts + 1] = (str and str ~= "") and str or string.format(L.LvlObjectiveN, i + 1, title)
+			str = (str and str ~= "") and str or string.format(L.LvlObjectiveN, i + 1, title)
+			parts[#parts + 1] = several and ((LV.ObjDone(s.q, i) and LV.DONE or LV.OPEN) .. str) or str
 		end
 		return table.concat(parts, "\n"), title
 	end
@@ -185,15 +194,18 @@ function LV.Text(s)
 	return string.format(L.LvlStep, s.k)
 end
 
--- A step's live count ("5 / 8") from the quest log.
+-- A step's live count from the quest log: "5 / 8" for one objective; for several, how many of them are done ("1 / 2":
+-- their counts are not added, one may count kills and another a percentage).
 function LV.Count(s)
 	if not (s.q and (s.obj or s.objs)) then return nil end
-	local n, need = 0, 0
-	for _, i in ipairs(s.objs or { s.obj }) do
-		local a, b = LV.rt.objective(s.q, i)
-		n, need = n + (a or 0), need + (b or 0)
+	local objs = s.objs or { s.obj }
+	if #objs == 1 then
+		local n, need = LV.rt.objective(s.q, objs[1])
+		return (need or 0) > 0 and string.format("%d / %d", n or 0, need) or nil
 	end
-	return need > 0 and string.format("%d / %d", n, need) or nil
+	local n = 0
+	for _, i in ipairs(objs) do if LV.ObjDone(s.q, i) then n = n + 1 end end
+	return string.format("%d / %d", n, #objs)
 end
 
 -- Recompute every step's state and the current step, then redraw.

@@ -108,6 +108,16 @@ assert(s[7].state == "open", "one of several needed is still possible: not block
 local _, cur = LV.States(route, rt, st, cfg)
 local rows = LV.Rows(route, s, cur, 3)
 assert(cur == 5 and rows[1] == 4 and rows[2] == 7, "the blocked quest skipped past comes first, once: " .. table.concat(rows, ","))
+-- The current quest's objectives done come first, marked by their state, the latest two of them (room for one step
+-- ahead); another quest's done objectives (quest 41, taken at the same hub) are not shown.
+local hub = { steps = { { k = "obj", q = 41, obj = 0 }, { k = "obj", q = 40, obj = 0 }, { k = "obj", q = 40, obj = 1 },
+	{ k = "obj", q = 40, obj = 2 }, { k = "obj", q = 40, obj = 3 }, { k = "turnin", q = 40 }, { k = "turnin", q = 41 } } }
+local hs = {}
+for i = 1, 7 do hs[i] = { state = i <= 4 and "done" or "open" } end
+local hr = LV.Rows(hub, hs, 5, 3)
+assert(table.concat(hr, ",") == "3,4,6", "quest 40's latest two objectives done, then its hand-in: " .. table.concat(hr, ","))
+hr = LV.Rows(hub, hs, 7, 3)
+assert(table.concat(hr, ",") == "1", "on quest 41's hand-in: its objective done; quest 40's are not its own: " .. table.concat(hr, ","))
 -- Skipped, then done anyway: its follow-ups are open again, whether the client says it is done or a follow-up in the
 -- log proves it.
 states[1] = "completed"
@@ -421,15 +431,33 @@ me.x = 95
 LV:Tick()
 assert(G.Find(LV.wndArrow, "Ring").shown and not G.Find(LV.wndArrow, "Arrow").shown, "there: the ring")
 me.x = 0
--- The live count.
+-- The live count: a step of two objectives counts the objectives done, not their counts added (client check: a done
+-- objective of 1 and one of 100 showed "1 / 101"); one objective shows its own count.
+objectives[1] = { [0] = { 1, 1 }, [1] = { 0, 100 } }
+LV:Refresh()
+assert(F("Count").text == "1 / 2", "the live count, objectives done: " .. F("Count").text)
+assert(LV.Count({ k = "obj", q = 1, obj = 1 }) == "0 / 100", "one objective: its own count")
+-- Each objective of the current step marked done or open, live from QuestObjectiveUpdated (client check: three open
+-- marks and nothing done).
+assert(F("Current").text == "+  Do thing 0\no  Do thing 1", "the current step's objectives marked: " .. F("Current").text)
+objectives[1] = { [0] = { 1, 1 }, [1] = { 37, 100 } }
+LV:OnObjective(QuestObj(1), 1)
+assert(F("Current").text == "+  Do thing 0\no  Do thing 1" and F("Count").text == "1 / 2", "37 of 100: still open")
 objectives[1] = { [0] = { 2, 3 }, [1] = { 0, 4 } }
 LV:Refresh()
-assert(F("Count").text == "2 / 7", "the live count: " .. F("Count").text)
+assert(F("Current").text == "o  Do thing 0\no  Do thing 1" and F("Count").text == "0 / 2", "none done: both open")
+objectives[1] = { [0] = { 0, 0 }, [1] = { 0, 0 } }
+LV:Refresh()
+assert(F("Current").text == "o  Do thing 0\no  Do thing 1" and F("Count").text == "0 / 2", "an objective needing 0 is not done")
+objectives[1] = { [0] = { 2, 3 }, [1] = { 0, 4 } }
 
 -- Dialog: Shift held, a quest not on the route, a reward choice; then the hand-in.
 objectives[1] = { [0] = { 3, 3 }, [1] = { 4, 4 } }
 LV:Refresh()
 assert(LV.current == 3, "on the turn-in")
+-- On the hand-in, the quest's objectives done stay in view, marked done in green, until it is handed in.
+assert(F("Next1").text == "+  Do thing 0  Do thing 1" and F("Next1").color == "ff6fcf6f", "the objectives done, shown done: " .. F("Next1").text)
+assert(F("Next2").text:sub(1, 3) == "o  " and F("Next2").color == E:Theme().textDim, "the next step still open: " .. F("Next2").text)
 -- On the hand-in screen itself the client still lists the View response (reward id 0): it is not selected (client
 -- check: selecting it talked to the NPC again and the server shut the reward screen as it opened).
 responses = { Response(1, DialogResponse.DialogResponseType_ViewQuestComplete, 0), Response(1, DialogResponse.DialogResponseType_QuestComplete, 5),
@@ -944,13 +972,18 @@ Show(0, QuestObj(1))
 assert(#selected == 1, "the hand-in next after the objectives is taken")
 selected, states[1], objectives[1] = {}, nil, nil
 -- The XP line: shown with the setting, empty without.
-GetXp, GetXpToNextLevel = function() return 300 end, function() return 700 end
+-- GetXp is the character's total, GetXpToCurrentLevel the total at this level's start, GetXpToNextLevel the level's
+-- span (client check: read as the level's XP and what is left, the line said 38% and a next level 6495 min away).
+GetXp, GetXpToCurrentLevel, GetXpToNextLevel = function() return 1300 end, function() return 1000 end, function() return 1000 end
 LV:Refresh()
-assert(F("Xp").text:find("30%", 1, true), "the XP line: 30% of the level: " .. F("Xp").text)
+assert(F("Xp").text:find("30%", 1, true), "the XP line: 300 of the level's 1000: " .. F("Xp").text)
+LV.xp0 = { lv = me.level, xp = 1000, t = os.time() - 3600 } -- 300 XP in the last hour
+LV:Refresh()
+assert(F("Xp").text == string.format(E.L.LvlXpEta, me.level, 30, 300, 140), "700 XP left at 300 an hour: 140 min: " .. F("Xp").text)
 E.db.profile.levelling.xp = false
 LV:Refresh()
 assert(F("Xp").text == "", "the XP line off")
-E.db.profile.levelling.xp, GetXp, GetXpToNextLevel = true, nil, nil
+E.db.profile.levelling.xp, GetXp, GetXpToCurrentLevel, GetXpToNextLevel = true, nil, nil, nil
 -- Path missions: only complete ones count; the list is read again when a mission changes.
 PathMission = { PathMissionState_Complete = 3 }
 local mstate = { [33] = 3, [34] = 1 }
@@ -1059,10 +1092,10 @@ assert(#pins == 2 and pins[1].data.step == 4 and pins[1].opt.bFixedSizeMedium an
 	"under-level pins: the side content, the nearest large (" .. #pins .. ")")
 E.minimap, CColor = nil, colour2
 me.level = 4
-GetXpToNextLevel = function() return 1200 end
+GetXp, GetXpToCurrentLevel, GetXpToNextLevel = function() return 1300 end, function() return 1000 end, function() return 1200 end
 LV:Refresh()
-assert(F("Sub").text == string.format(E.L.LvlUnderXp, 1200), "one level to go: the XP")
-GetXpToNextLevel = nil
+assert(F("Sub").text == string.format(E.L.LvlUnderXp, 900), "one level to go: the XP left (1200 - 300): " .. F("Sub").text)
+GetXp, GetXpToCurrentLevel, GetXpToNextLevel = nil, nil, nil
 -- A place pointed at while under-level is let go when the level step goes (review r2 #5).
 LV:Way({ 50, 0, 0 })
 me.level = 5

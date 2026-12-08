@@ -9,6 +9,8 @@ local E, G, L
 local WIDTH, HEIGHT, HEAD, NEXT, ROWH, CUR = 300, 220, 24, 3, 18, 50
 local LINE = WIDTH - 130 -- compact mode: the step's width on its one line (8 to -122, below)
 local ROW = WIDTH - 20 -- a row under the step (12 to -8)
+local DONE_COLOR = "ff6fcf6f" -- a done row: green in every look (all of them are dark)
+LV.DONE, LV.OPEN = "+  ", "o  " -- the marks of a done and an open step or objective
 local function Cfg() return E.db.profile.levelling end
 local function Default() return { 1, 0.5, 1, 0.5, -WIDTH - 20, -40, -20, -40 + HEIGHT } end
 
@@ -53,17 +55,26 @@ function LV.Progress(states)
 	return n > 0 and math.floor(nDone / n * 100) or 100
 end
 
--- XP per hour since the window opened (or the level changed), and minutes to the next level.
+-- The character's XP: its total, the level's share done (0 to 1) and the XP left to the next level. GetXp is the
+-- total, GetXpToCurrentLevel the total at this level's start and GetXpToNextLevel the level's whole span (the Panels
+-- XP bar reads them so).
+function LV.Xp()
+	local xp = GetXp and GetXp() or 0
+	local into = xp - (GetXpToCurrentLevel and GetXpToCurrentLevel() or 0)
+	local span = GetXpToNextLevel and GetXpToNextLevel() or 0
+	return xp, span > 0 and into / span or 0, math.max(span - into, 0)
+end
+
+-- XP per hour since the window opened (or the level changed), and minutes to the next level. ponytail: the rate is
+-- the average since then, idle time included; a moving window if players find it slow to follow.
 function LV:XpLine()
-	local lv, xp, need = self.rt.level(), GetXp and GetXp() or 0, GetXpToNextLevel and GetXpToNextLevel() or 0
-	local now = os.time()
+	local lv, now = self.rt.level(), os.time()
+	local xp, share, left = LV.Xp()
 	if not self.xp0 or self.xp0.lv ~= lv then self.xp0 = { lv = lv, xp = xp, t = now } end
 	local hours = (now - self.xp0.t) / 3600
 	local rate = hours > 0.01 and (xp - self.xp0.xp) / hours or 0
-	local pct = need > 0 and math.floor(xp / (xp + need) * 100) or 0
-	-- ponytail: GetXp is the level's XP so far and GetXpToNextLevel what is left (the Panels XP bar reads them so); a
-	-- client check confirms. ETA only once a rate is known.
-	if rate > 0 then return string.format(L.LvlXpEta, lv, pct, math.floor(rate), math.ceil(need / rate * 60)) end
+	local pct = math.floor(share * 100)
+	if rate > 0 then return string.format(L.LvlXpEta, lv, pct, math.floor(rate), math.ceil(left / rate * 60)) end
 	return string.format(L.LvlXp, lv, pct, "-")
 end
 
@@ -105,7 +116,7 @@ function LV:Draw()
 		Say(L.LvlBlocked)
 		return self:DrawRows(rows)
 	end
-	local main, under = LV.Text(s)
+	local main, under = LV.Text(s, true)
 	local state = self.rt.state(s.q or 0)
 	if LV.Broken(s) then under = L.LvlBroken end
 	if s.k == "accept" and state == "botched" then under = L.LvlRetry end
@@ -114,7 +125,7 @@ function LV:Draw()
 	if grey then under = L.LvlGrey end
 	if s.under then
 		local gap = s.lv - self.rt.level()
-		local need = gap == 1 and GetXpToNextLevel and GetXpToNextLevel() or nil
+		local need = gap == 1 and GetXpToNextLevel and select(3, LV.Xp()) or nil
 		under = need and string.format(L.LvlUnderXp, need) or string.format(L.LvlUnderLevels, gap)
 	end
 	if self.rewardPending == s.q and s.k == "turnin" then under = L.LvlReward end
@@ -133,14 +144,16 @@ function LV:DrawRows(nexts)
 	for i = 1, NEXT do
 		local row, j = G.Find(wnd, "Next" .. i), nexts[i]
 		local needs = j and self.states[j].needs
+		local done = j and self.states[j].state == "done"
 		-- One line a row, fitted as the compact line is: a step's objectives joined (client check: 10520's second
 		-- objective ran into the buttons, then shrank to half size); cut or joined, the whole of it in the tooltip, each
 		-- objective on its own line.
 		local text = j and LV.Text(self.route.steps[j]) or ""
 		local need = needs and string.format(L.LvlNeeds, LV.Title(needs))
-		local line, cut = LV.Fit(j and (needs and ("x  " .. text .. "  ·  " .. need)
-			or ((LV.Broken(self.route.steps[j]) and "!  " or "o  ") .. text)) or "", E.Media.font, ROW)
+		local mark = done and LV.DONE or LV.Broken(self.route.steps[j] or {}) and "!  " or LV.OPEN
+		local line, cut = LV.Fit(j and (needs and ("x  " .. text .. "  ·  " .. need) or (mark .. text)) or "", E.Media.font, ROW)
 		row:SetText(line)
+		row:SetTextColor(done and DONE_COLOR or E:Theme().textDim)
 		local lines = {}
 		if cut or text:find("\n") then lines = { text, need } end
 		local tip = j and LV.Tip(self.route.steps[j]) or ""
